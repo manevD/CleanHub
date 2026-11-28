@@ -430,6 +430,14 @@
         }
 
 
+        // Редови каде цената е внесена СО ДДВ (исто како PriceCalculator.noTaxCalculation)
+        function isGrossPriceRow(row) {
+            const notes = (row.querySelector('td.description input[type="text"]')?.value || '').toLowerCase();
+            return notes.includes('потрошена електрична енергија')
+                || notes.includes('одржување на лифт')
+                || notes.includes('гаража');
+        }
+
         // ================= CALCULATE =================
 
         function calculatePrice(row, source) {
@@ -453,7 +461,13 @@
                 if (priceInput) priceInput.value = formatNumber(price);
             }
 
-            let priceWithTax = tax === 0 ? price : price + (price * tax / 100);
+            let priceWithTax;
+            if (total <= 0 && isGrossPriceRow(row)) {
+                // струја / лифт / гаража: внесената цена веќе е со ДДВ (исто како на серверот)
+                priceWithTax = price;
+            } else {
+                priceWithTax = tax === 0 ? price : price + (price * tax / 100);
+            }
 
             if (priceWithTaxInput)
                 priceWithTaxInput.value = formatNumber(priceWithTax);
