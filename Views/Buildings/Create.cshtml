@@ -127,8 +127,8 @@
                 var taxInput = document.getElementById('tax-' + index);
                 var priceWithTaxInput = document.getElementById('pricewithtax-' + index);
 
-                var price = parseFloat(priceInput.value) || 0;
-                var taxRate = parseFloat(taxInput.value) || 0; // Tax rate as a percentage
+                var price = parseFloat(String(priceInput.value).replace(',', '.')) || 0;
+                var taxRate = parseFloat(String(taxInput.value).replace(',', '.')) || 0; // Tax rate as a percentage
 
                 var priceWithTax = price + (price * taxRate / 100);
 

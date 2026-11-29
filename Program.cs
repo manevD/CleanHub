@@ -143,7 +143,11 @@ namespace CleanHub
             // ----------------------------------------------------
             // MVC / Razor / AutoMapper
             // ----------------------------------------------------
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+            {
+                // Броеви: прифаќа и "35,4" и "35.4"
+                options.ModelBinderProviders.Insert(0, new CleanHub.Helpers.DecimalSeparatorModelBinderProvider());
+            });
             builder.Services.AddRazorPages();
             builder.Services.AddDataProtection();
 
