@@ -106,7 +106,7 @@
                                                id="pricewithtax-@i"
                                                class="form-control form-control-sm"
                                                value="@Model.BuildingProducts[i].PriceWithTax"
-                                               readonly />
+                                               />
                                         <span asp-validation-for="@Model.BuildingProducts[i].PriceWithTax" class="text-danger"></span>
                                     </div>
                                 </div>
@@ -214,6 +214,21 @@
                 input.addEventListener('input', function () {
                     var index = this.id.split('-')[1];
                     updatePriceWithTax(index);
+                });
+            });
+
+            // „Цена“ (со ДДВ) може да се менува рачно -> Цена без ДДВ се пресметува наназад
+            document.querySelectorAll('input[id^="pricewithtax-"]').forEach(function (input) {
+                input.addEventListener('input', function () {
+                    var index = this.id.split('-')[1];
+                    var priceInput = document.getElementById('price-' + index);
+                    var taxInput = document.getElementById('tax-' + index);
+
+                    var priceWithTax = parseFloat(String(this.value).replace(',', '.')) || 0;
+                    var taxRate = parseFloat(String(taxInput.value).replace(',', '.')) || 0;
+
+                    var price = taxRate > 0 ? priceWithTax / (1 + taxRate / 100) : priceWithTax;
+                    priceInput.value = (Math.round(price * 100) / 100).toString().replace('.', ',');
                 });
             });
         });
