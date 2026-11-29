@@ -39,6 +39,7 @@
     #groupInvoiceModal .gi-status.is-ok { color: var(--success); }
     #groupInvoiceModal .gi-status.is-warn { color: var(--warning); }
     #groupInvoiceModal .gi-status.is-err { color: var(--danger); }
+    #groupInvoiceModal .gi-pdf-link { display: inline-block; margin-top: 3px; font-size: .75rem; font-weight: 650; }
     #groupInvoiceModal.is-running .gi-cube,
     #groupInvoiceModal.is-running .gi-action span { pointer-events: none; opacity: .6; }
     #groupInvoiceModal .gi-row.is-off .gi-name { color: var(--text-3); text-decoration: line-through; }
@@ -137,6 +138,7 @@
         const submitBtn = document.getElementById('giSubmit');
         const cubes = modalEl.querySelectorAll('.gi-cube');
         const url = '@Url.Action("GroupBuildings", "Documents")';
+        const printUrl = '@Url.Action("PrintGroupBuilding", "Documents")';
 
         // Менито „Збирна“ го отвора модалот наместо директно Create
         document.querySelectorAll('[data-group-invoice]').forEach(link => {
@@ -243,10 +245,22 @@
         // ================= КРЕИРАЊЕ: зграда по зграда =================
         let running = false;
 
-        function setStatus(row, text, cls) {
+        function setStatus(row, text, cls, buildingId, ids) {
             const el = row.querySelector('.gi-status');
             el.textContent = text;
             el.className = 'gi-status ' + (cls || '');
+
+            // Копче „Отвори PDF“ – работи секогаш (и ако прелистувачот го блокира автоматското преземање)
+            if (buildingId && ids) {
+                const link = document.createElement('a');
+                link.href = `${printUrl}?buildingId=${buildingId}&ids=${encodeURIComponent(ids)}`;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.className = 'gi-pdf-link';
+                link.textContent = 'Отвори PDF ↗';
+                el.appendChild(document.createElement('br'));
+                el.appendChild(link);
+            }
         }
 
         function saveBlob(blob, fileName) {
@@ -287,17 +301,18 @@
                     const note = decodeURIComponent(response.headers.get('X-Invoice-Note') || '');
                     let text = `✓ ${created} фактури`;
                     if (printed && printed !== created) text += `, PDF: ${printed} неплатени`;
-                    setStatus(row, (note ? note + ' ' : '') + text + (actionType === 'send' ? ' – пратени и PDF преземен' : ' – PDF преземен'), note ? 'is-warn' : 'is-ok');
+                    setStatus(row, (note ? note + ' ' : '') + text + (actionType === 'send' ? ' – пратени, PDF е преземен' : ' – PDF е преземен'),
+                        note ? 'is-warn' : 'is-ok', check.dataset.id, response.headers.get('X-Invoice-Ids'));
                     return true;
                 }
 
                 if (type.includes('json')) {
                     const json = await response.json();
-                    setStatus(row, json.message || 'Грешка', json.ok ? 'is-ok' : 'is-err');
+                    setStatus(row, json.message || 'Грешка', json.ok ? 'is-ok' : 'is-err', check.dataset.id, json.ids);
                     return !!json.ok;
                 }
 
-                setStatus(row, `Грешка (${response.status})`, 'is-err');
+                setStatus(row, `Грешка (${response.status}) – провери во Сметки дали фактурите се креирани.`, 'is-err');
                 return false;
             } catch (err) {
                 setStatus(row, 'Грешка при врска со серверот', 'is-err');

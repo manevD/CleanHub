@@ -1061,6 +1061,9 @@ namespace CleanHub.Controllers
                         return Json(new { ok = true, message = note + $"Креирани {created.Documents.Count} фактури – сите се платени од претплата, нема PDF." });
                 }
 
+                var pdfIds = string.Join(",", documentsForPdf.Select(d => d.Id));
+                Response.Headers["X-Invoice-Ids"] = pdfIds;
+
                 var pdf = await ProcessPrintAndSend(documentsForPdf, building, new List<Document>(), false);
 
                 if (pdf is FileContentResult file)
@@ -1076,6 +1079,7 @@ namespace CleanHub.Controllers
                 return Json(new
                 {
                     ok = false,
+                    ids = pdfIds,
                     message = note + $"Креирани {created.Documents.Count} фактури, но грешка при PDF: " +
                               pdfError?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l))
                 });
@@ -1084,6 +1088,49 @@ namespace CleanHub.Controllers
             {
                 return Json(new { ok = false, message = "Грешка: " + (ex.InnerException?.Message ?? ex.Message) });
             }
+        }
+
+        /// <summary>
+        /// PDF за веќе креираните фактури на една зграда од збирната (се отвора во нов таб).
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintGroupBuilding(int buildingId, string ids)
+        {
+            var idList = (ids ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => int.TryParse(x, out var id) ? id : 0)
+                .Where(x => x > 0)
+                .ToList();
+
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == buildingId,
+                inc => inc.Include(x => x.Customers));
+
+            if (building == null || !idList.Any())
+                return Content("Нема фактури за печатење.", "text/plain; charset=utf-8");
+
+            var documents = await _unitOfWork.Documents.Query()
+                .Include(x => x.Books)
+                .Include(x => x.Customer)
+                .Where(x => idList.Contains(x.Id))
+                .OrderBy(x => x.Number)
+                .ToListAsync();
+
+            if (!documents.Any())
+                return Content("Нема фактури за печатење.", "text/plain; charset=utf-8");
+
+            var result = await ProcessPrintAndSend(documents, building, new List<Document>(), false);
+
+            // Да се отвори во прелистувачот (inline), не само да се симне
+            if (result is FileContentResult file && !string.IsNullOrEmpty(file.FileDownloadName))
+            {
+                var name = file.FileDownloadName;
+                file.FileDownloadName = null;
+                Response.Headers["Content-Disposition"] =
+                    $"inline; filename=\"invoices.pdf\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
+            }
+
+            return result;
         }
 
         /// <summary>
