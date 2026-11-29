@@ -36,6 +36,18 @@
                                         <span asp-validation-for="BankAccount" class="text-danger"></span>
                                     </div>
                                 </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label>Група (збирна фактура)</label>
+                                        <select asp-for="BuildingGroup" class="form-control form-control-sm">
+                                            <option value="">– без група –</option>
+                                            <option value="1">Група 1</option>
+                                            <option value="2">Група 2</option>
+                                            <option value="3">Група 3</option>
+                                            <option value="4">Група 4</option>
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>

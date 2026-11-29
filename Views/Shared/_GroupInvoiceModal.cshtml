@@ -1,0 +1,253 @@
+@*
+    Збирна фактура по група (1–4).
+    Се отвора од менито „Креирај фактура → Збирна“.
+    Сумата за струја оди во „Вк.распл.“ кај „потрошена електрична енергија“
+    и се пресметува исто како во Documents/Create.
+*@
+@{
+    var gNow = DateTime.UtcNow;
+    var gDefaultDate = new DateTime(gNow.Year, gNow.Month, 1).AddDays(-1).ToString("yyyy-MM-dd");
+}
+
+<style>
+    #groupInvoiceModal .modal-dialog { max-width: 620px; }
+    #groupInvoiceModal .gi-label { font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); margin-bottom: 8px; }
+
+    /* Коцки за група */
+    #groupInvoiceModal .gi-cubes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    #groupInvoiceModal .gi-cube {
+        aspect-ratio: 1 / 1; max-height: 92px; width: 100%;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        border: 1.5px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
+        color: var(--text); cursor: pointer; transition: all .15s var(--ease); box-shadow: var(--shadow-sm);
+    }
+    #groupInvoiceModal .gi-cube .gi-num { font-size: 1.9rem; font-weight: 750; line-height: 1; }
+    #groupInvoiceModal .gi-cube .gi-cap { font-size: .72rem; color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; }
+    #groupInvoiceModal .gi-cube:hover { border-color: var(--brand); transform: translateY(-2px); }
+    #groupInvoiceModal .gi-cube.is-active { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: var(--ring); }
+    #groupInvoiceModal .gi-cube.is-active .gi-cap { color: rgba(255,255,255,.8); }
+
+    /* Листа на згради */
+    #groupInvoiceModal .gi-list { border: 1px solid var(--border); border-radius: var(--radius); max-height: 340px; overflow-y: auto; background: var(--surface); }
+    #groupInvoiceModal .gi-list-head,
+    #groupInvoiceModal .gi-row { display: grid; grid-template-columns: 28px 1fr 150px; align-items: center; gap: 10px; padding: 8px 12px; }
+    #groupInvoiceModal .gi-list-head { position: sticky; top: 0; z-index: 1; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .78rem; font-weight: 650; color: var(--text-2); }
+    #groupInvoiceModal .gi-row + .gi-row { border-top: 1px solid var(--border); }
+    #groupInvoiceModal .gi-row .gi-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #groupInvoiceModal .gi-row.is-off .gi-name { color: var(--text-3); text-decoration: line-through; }
+    #groupInvoiceModal .gi-row input[type="text"] { text-align: right; }
+    #groupInvoiceModal .gi-empty { padding: 26px 12px; text-align: center; color: var(--text-3); font-size: .9rem; }
+
+    /* Што да се направи */
+    #groupInvoiceModal .gi-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #groupInvoiceModal .gi-action { position: relative; margin: 0; }
+    #groupInvoiceModal .gi-action input { position: absolute; opacity: 0; pointer-events: none; }
+    #groupInvoiceModal .gi-action span {
+        display: block; padding: 12px 14px; border: 1.5px solid var(--border-strong); border-radius: var(--radius);
+        cursor: pointer; font-weight: 600; transition: all .15s var(--ease);
+    }
+    #groupInvoiceModal .gi-action small { display: block; font-weight: 400; color: var(--text-3); margin-top: 2px; }
+    #groupInvoiceModal .gi-action input:checked + span { border-color: var(--brand); background: var(--brand-50); box-shadow: var(--ring); }
+    #groupInvoiceModal .gi-action input:focus-visible + span { outline: 2px solid var(--brand); }
+
+    #groupInvoiceModal .modal-footer { justify-content: space-between; }
+</style>
+
+<div class="modal fade" id="groupInvoiceModal" tabindex="-1" aria-labelledby="groupInvoiceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="groupInvoiceForm" method="post" asp-action="CreateGroup" asp-controller="Documents">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="group" id="giGroup" value="" />
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="groupInvoiceModalLabel">Збирна фактура</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Затвори"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="mb-3">
+                        <div class="gi-label">Датум на фактура</div>
+                        <input type="date" name="date" id="giDate" class="form-control form-control-sm" style="max-width: 200px" value="@gDefaultDate" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="gi-label">Група</div>
+                        <div class="gi-cubes" role="group" aria-label="Група">
+                            @for (var g = 1; g <= 4; g++)
+                            {
+                                <button type="button" class="gi-cube" data-group="@g" aria-pressed="false">
+                                    <span class="gi-num">@g</span>
+                                    <span class="gi-cap">Група</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="gi-label">Згради</div>
+                        <div class="gi-list" id="giList">
+                            <div class="gi-empty">Избери група за да се прикажат зградите.</div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="gi-label">Што да се направи</div>
+                        <div class="gi-actions">
+                            <label class="gi-action">
+                                <input type="radio" name="actionType" value="save" checked />
+                                <span>Креирај и зачувај<small>Без праќање</small></span>
+                            </label>
+                            <label class="gi-action">
+                                <input type="radio" name="actionType" value="send" />
+                                <span>Креирај, зачувај и прати<small>На станарите со е-пошта</small></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <a asp-action="Create" asp-controller="Documents" asp-route-id="0" class="btn btn-ghost btn-sm">Една зграда (рачно)</a>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Откажи</button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="giSubmit" disabled>Креирај</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const modalEl = document.getElementById('groupInvoiceModal');
+        if (!modalEl) return;
+
+        const form = document.getElementById('groupInvoiceForm');
+        const list = document.getElementById('giList');
+        const groupInput = document.getElementById('giGroup');
+        const submitBtn = document.getElementById('giSubmit');
+        const cubes = modalEl.querySelectorAll('.gi-cube');
+        const url = '@Url.Action("GroupBuildings", "Documents")';
+
+        // Менито „Збирна“ го отвора модалот наместо директно Create
+        document.querySelectorAll('[data-group-invoice]').forEach(link => {
+            link.addEventListener('click', e => {
+                e.preventDefault();
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+
+        function esc(text) {
+            const d = document.createElement('div');
+            d.textContent = text ?? '';
+            return d.innerHTML;
+        }
+
+        function updateSubmit() {
+            const count = list.querySelectorAll('.gi-check:checked').length;
+            submitBtn.disabled = count === 0;
+            submitBtn.textContent = count > 0 ? `Креирај (${count})` : 'Креирај';
+
+            const all = list.querySelector('#giAll');
+            const checks = list.querySelectorAll('.gi-check');
+            if (all) {
+                all.checked = count === checks.length && checks.length > 0;
+                all.indeterminate = count > 0 && count < checks.length;
+            }
+        }
+
+        function setRowState(row, on) {
+            row.classList.toggle('is-off', !on);
+            const amount = row.querySelector('input[type="text"]');
+            if (amount) amount.disabled = !on;
+        }
+
+        async function loadGroup(group) {
+            groupInput.value = group;
+            cubes.forEach(c => {
+                const active = c.dataset.group === String(group);
+                c.classList.toggle('is-active', active);
+                c.setAttribute('aria-pressed', active);
+            });
+
+            list.innerHTML = '<div class="gi-empty">Се вчитува…</div>';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch(`${url}?group=${group}`, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+                const buildings = await response.json();
+
+                if (!buildings.length) {
+                    list.innerHTML = `<div class="gi-empty">Нема згради во Група ${group}.<br>Групата се поставува кај Објекти → Измени.</div>`;
+                    updateSubmit();
+                    return;
+                }
+
+                let html = `
+                    <div class="gi-list-head">
+                        <input type="checkbox" class="form-check-input m-0" id="giAll" checked aria-label="Сите">
+                        <span>Зграда (${buildings.length})</span>
+                        <span class="text-end">Струја – Вк.распл.</span>
+                    </div>`;
+
+                buildings.forEach((b, i) => {
+                    html += `
+                        <div class="gi-row">
+                            <input type="hidden" name="items[${i}].BuildingId" value="${b.id}">
+                            <input type="checkbox" class="form-check-input m-0 gi-check" name="items[${i}].Selected" value="true" checked aria-label="${esc(b.name)}">
+                            <span class="gi-name" title="${esc(b.name)}">${esc(b.name)}</span>
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm" name="items[${i}].Electricity" placeholder="0,00" autocomplete="off">
+                        </div>`;
+                });
+
+                list.innerHTML = html;
+                updateSubmit();
+            } catch (err) {
+                list.innerHTML = '<div class="gi-empty">Грешка при вчитување на зградите. Обиди се повторно.</div>';
+            }
+        }
+
+        cubes.forEach(c => c.addEventListener('click', () => loadGroup(c.dataset.group)));
+
+        list.addEventListener('change', e => {
+            if (e.target.id === 'giAll') {
+                list.querySelectorAll('.gi-check').forEach(ch => {
+                    ch.checked = e.target.checked;
+                    setRowState(ch.closest('.gi-row'), ch.checked);
+                });
+            } else if (e.target.classList.contains('gi-check')) {
+                setRowState(e.target.closest('.gi-row'), e.target.checked);
+            }
+            updateSubmit();
+        });
+
+        // Enter во полето за струја -> следно поле (не праќај ја формата)
+        list.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && e.target.matches('input[type="text"]')) {
+                e.preventDefault();
+                const inputs = [...list.querySelectorAll('input[type="text"]:not(:disabled)')];
+                const next = inputs[inputs.indexOf(e.target) + 1];
+                if (next) next.focus();
+            }
+        });
+
+        form.addEventListener('submit', e => {
+            const count = list.querySelectorAll('.gi-check:checked').length;
+            const send = form.querySelector('input[name="actionType"]:checked')?.value === 'send';
+            const question = send
+                ? `Да се креираат И ПРАТАТ фактури за ${count} згради?`
+                : `Да се креираат фактури за ${count} згради?`;
+
+            if (!count || !window.confirm(question)) {
+                e.preventDefault();
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Се креираат фактури…';
+        });
+    })();
+</script>

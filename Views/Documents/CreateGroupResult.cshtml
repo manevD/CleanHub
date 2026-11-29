@@ -1,0 +1,61 @@
+@model CleanHub.ViewModels.GroupInvoiceResultViewModel
+@{
+    ViewData["Title"] = "Збирна фактура – Група " + Model.Group;
+    var createdTotal = Model.Results.Sum(x => x.Created);
+    var errors = Model.Results.Count(x => x.IsError);
+}
+
+<div class="stat-grid mb-3">
+    <div class="stat-card">
+        <div class="stat-label">Згради</div>
+        <div class="stat-value">@Model.Results.Count</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Креирани фактури</div>
+        <div class="stat-value">@createdTotal</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Со проблем</div>
+        <div class="stat-value @(errors > 0 ? "text-danger" : "")">@errors</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Датум</div>
+        <div class="stat-value">@Model.Date.ToString("dd.MM.yyyy")</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span>@(Model.Send ? "Креирани, зачувани и пратени" : "Креирани и зачувани")</span>
+        <a asp-action="Index" asp-controller="Documents" class="btn btn-primary btn-sm">Кон сметките</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Зграда</th>
+                    <th class="text-end">Струја (Вк.распл.)</th>
+                    <th class="text-end">Фактури</th>
+                    <th>Статус</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Results.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted">Не е избрана ниту една зграда.</td></tr>
+                }
+                @foreach (var r in Model.Results)
+                {
+                    <tr>
+                        <td class="fw-semibold">@r.BuildingName</td>
+                        <td class="text-end text-nowrap">@(r.Electricity.HasValue ? r.Electricity.Value.ToString("N2") + " ден." : "–")</td>
+                        <td class="text-end">@r.Created</td>
+                        <td>
+                            <span class="badge @(r.IsError ? "badge-light-danger" : "badge-light-success")">@r.Status</span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

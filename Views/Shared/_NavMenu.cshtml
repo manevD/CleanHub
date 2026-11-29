@@ -67,7 +67,7 @@
                 <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg>
             </summary>
             <div class="nav-sub">
-                <a asp-action="Create" asp-controller="Documents" asp-route-id="0">Збирна</a>
+                <a asp-action="Create" asp-controller="Documents" asp-route-id="0" data-group-invoice>Збирна</a>
                 <a asp-action="Create" asp-controller="Documents" asp-route-id="1">Поединечна</a>
                 <a asp-action="CreateCostForBuilding" asp-controller="Documents" class="@On("documents", "createcostforbuilding")">Трошок</a>
                 <a asp-action="CreateForCustomer" asp-controller="Documents" class="@On("documents", "createforcustomer")">Поединечна за станар</a>

@@ -210,6 +210,9 @@ namespace CleanHub.Migrations
                     b.Property<string>("BankAccount")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("BuildingGroup")
+                        .HasColumnType("int");
+
                     b.Property<int?>("CustomerRefId")
                         .HasColumnType("int");
 

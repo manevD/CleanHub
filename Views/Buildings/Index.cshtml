@@ -23,6 +23,9 @@
                                 Сметка
                             </th>
                             <th>
+                                Група
+                            </th>
+                            <th>
                                 Функции
                             </th>
                         </tr>
@@ -39,6 +42,9 @@
                                 </td>
                                 <td>
                                     @Html.DisplayFor(modelItem => item.BankAccount)
+                                </td>
+                                <td>
+                                    @(item.BuildingGroup.HasValue ? "Група " + item.BuildingGroup : "–")
                                 </td>
                                 <td>
                                     <a class="badge badge-light-primary text-start me-2 action-edit" asp-action="Details" asp-controller="Buildings" asp-route-id="@item.Id">

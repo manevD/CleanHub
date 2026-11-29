@@ -836,73 +836,20 @@ namespace CleanHub.Controllers
                 if (!ModelState.IsValid)
                     return View(document);
 
-                var building = await _unitOfWork.Buildings.GetByIdAsync(
-                    x => x.Id == document.BuildingId,
-                    inc => inc.Include(x => x.Customers)
-                              .Include(x => x.BuildingProducts));
+                var created = await CreateBuildingDocumentsAsync(document);
 
-                if (building == null)
+                if (created.Building == null)
                     return NotFound("Зградата не е пронајдена.");
 
-                var toDocument = DocumentService.GetMonthAsString(document.Date.Value.Month) + " " + document.Date.Value.Year;
-                var activeCustomers = building.Customers.Where(x => x.Inactive != true && x.Hide != true).OrderBy(x => x.OrderNumber).ToList();
-                var activeCustomerIds = activeCustomers.Select(x => x.Id).ToList();
-
-                var exists = await _unitOfWork.Documents.AnyAsync(
-                    x => activeCustomerIds.Contains(x.CustomerId.Value) && x.ToDocument == toDocument);
-
-                if (exists)
+                if (created.AlreadyExists)
                 {
                     TempData["InvoiceExists"] = "За овој месец веќе постои фактура за оваа зграда.";
-                    return RedirectToAction(nameof(Create), new { id = 0, buildingId = building.Id });
+                    return RedirectToAction(nameof(Create), new { id = 0, buildingId = created.Building.Id });
                 }
 
-                var lastDocument = await _unitOfWork.Documents.Query().OrderByDescending(x => x.Id).FirstOrDefaultAsync();
-
-                int currentMaxNumber = lastDocument?.Number ?? 0;
-
-
-
-                var documentsToInsert = new List<Document>();
-                bool hasSetCost = activeCustomers.Any(x => x.SetCost);
-
-                foreach (var customer in activeCustomers)
-                {
-                    var productsForCustomer = GetProductsForCustomer(document.Building?.BuildingProducts, customer, hasSetCost);
-                    if (!productsForCustomer.Any())
-                    {
-                        continue;
-                    }
-                    currentMaxNumber++;
-                    var docEntity = CreateCustomerDocumentInMemory(customer, document, building, currentMaxNumber);
-
-                    foreach (var buildingProduct in productsForCustomer)
-                    {
-                        if (buildingProduct.ArticleNotes?.Contains("гаража") == true && !customer.Garage)
-                            continue;
-                        CreateBook(buildingProduct, docEntity);
-                    }
-                    docEntity.TotalOutput = MathF.Round(docEntity.Books.Sum(b => b.Total ?? 0f), MidpointRounding.AwayFromZero);
-                    if (customer.Subscription.HasValue && customer.Subscription != 0 && customer.Subscription >= docEntity.TotalOutput)
-                    {
-                        customer.Subscription -= (int)docEntity.TotalOutput.Value;
-                        docEntity.PaymentStatus = PaymentStatus.Платено;
-                        docEntity.PaymentType = PaymentType.Subscription;
-                        docEntity.Description = "од Претплата за " + docEntity.ToDocument;
-                        docEntity.PaymentDate = DateOnly.FromDateTime(DateTime.UtcNow);
-                        _unitOfWork.Customers.Update(customer);
-                    }
-                    else
-                    {
-                        docEntity.PaymentStatus = PaymentStatus.Неплатено;
-                    }
-                    documentsToInsert.Add(docEntity);
-
-                    _unitOfWork.Documents.Add(docEntity);
-                    await _unitOfWork.SaveChangesAsync();
-                    CreateBookFinancialAndReserve(docEntity, customer.Id, building.ReserveFund ?? 0, docEntity.PaymentDate, docEntity.PaymentType, "", true);
-                }
-                await _unitOfWork.SaveChangesAsync();
+                var building = created.Building;
+                var documentsToInsert = created.Documents;
+                var activeCustomerIds = created.ActiveCustomerIds;
 
                 //var mappedTestDocs = documentsToInsert.Select(d => new DokumentiTest
                 //{
@@ -927,6 +874,288 @@ namespace CleanHub.Controllers
             {
                 return Content($"ERROR:\n\n{ex.Message}\n\n{ex.StackTrace}", "text/plain");
             }
+        }
+
+        /// <summary>
+        /// Креира фактури за сите активни станари на една зграда (истата логика како Documents/Create).
+        /// Се користи и од Create и од збирната фактура по група (CreateGroup).
+        /// </summary>
+        private async Task<(Building? Building, List<Document> Documents, List<int> ActiveCustomerIds, bool AlreadyExists)>
+            CreateBuildingDocumentsAsync(DocumentViewModel document)
+        {
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == document.BuildingId,
+                inc => inc.Include(x => x.Customers)
+                          .Include(x => x.BuildingProducts));
+
+            if (building == null)
+                return (null, new List<Document>(), new List<int>(), false);
+
+            var toDocument = DocumentService.GetMonthAsString(document.Date.Value.Month) + " " + document.Date.Value.Year;
+            var activeCustomers = building.Customers.Where(x => x.Inactive != true && x.Hide != true).OrderBy(x => x.OrderNumber).ToList();
+            var activeCustomerIds = activeCustomers.Select(x => x.Id).ToList();
+
+            var exists = await _unitOfWork.Documents.AnyAsync(
+                x => activeCustomerIds.Contains(x.CustomerId.Value) && x.ToDocument == toDocument);
+
+            if (exists)
+                return (building, new List<Document>(), activeCustomerIds, true);
+
+            var lastDocument = await _unitOfWork.Documents.Query().OrderByDescending(x => x.Id).FirstOrDefaultAsync();
+
+            int currentMaxNumber = lastDocument?.Number ?? 0;
+
+
+
+            var documentsToInsert = new List<Document>();
+            bool hasSetCost = activeCustomers.Any(x => x.SetCost);
+
+            foreach (var customer in activeCustomers)
+            {
+                var productsForCustomer = GetProductsForCustomer(document.Building?.BuildingProducts, customer, hasSetCost);
+                if (!productsForCustomer.Any())
+                {
+                    continue;
+                }
+                currentMaxNumber++;
+                var docEntity = CreateCustomerDocumentInMemory(customer, document, building, currentMaxNumber);
+
+                foreach (var buildingProduct in productsForCustomer)
+                {
+                    if (buildingProduct.ArticleNotes?.Contains("гаража") == true && !customer.Garage)
+                        continue;
+                    CreateBook(buildingProduct, docEntity);
+                }
+                docEntity.TotalOutput = MathF.Round(docEntity.Books.Sum(b => b.Total ?? 0f), MidpointRounding.AwayFromZero);
+                if (customer.Subscription.HasValue && customer.Subscription != 0 && customer.Subscription >= docEntity.TotalOutput)
+                {
+                    customer.Subscription -= (int)docEntity.TotalOutput.Value;
+                    docEntity.PaymentStatus = PaymentStatus.Платено;
+                    docEntity.PaymentType = PaymentType.Subscription;
+                    docEntity.Description = "од Претплата за " + docEntity.ToDocument;
+                    docEntity.PaymentDate = DateOnly.FromDateTime(DateTime.UtcNow);
+                    _unitOfWork.Customers.Update(customer);
+                }
+                else
+                {
+                    docEntity.PaymentStatus = PaymentStatus.Неплатено;
+                }
+                documentsToInsert.Add(docEntity);
+
+                _unitOfWork.Documents.Add(docEntity);
+                await _unitOfWork.SaveChangesAsync();
+                CreateBookFinancialAndReserve(docEntity, customer.Id, building.ReserveFund ?? 0, docEntity.PaymentDate, docEntity.PaymentType, "", true);
+            }
+            await _unitOfWork.SaveChangesAsync();
+
+            return (building, documentsToInsert, activeCustomerIds, false);
+        }
+
+        // =====================================================================
+        // ЗБИРНА ФАКТУРА ПО ГРУПА (модал: Група 1–4)
+        // =====================================================================
+
+        /// <summary>Згради од една група (за модалот).</summary>
+        [HttpGet]
+        public async Task<IActionResult> GroupBuildings(int group)
+        {
+            var buildings = await _unitOfWork.Buildings.GetAllAsync(q => q
+                .Where(b => b.BuildingGroup == group)
+                .OrderBy(b => b.Name)
+                .Select(b => new Building { Id = b.Id, Name = b.Name }));
+
+            return Json(buildings.Select(b => new { id = b.Id, name = b.Name }));
+        }
+
+        /// <summary>
+        /// Креира фактури за сите штиклирани згради од групата одеднаш.
+        /// Сумата за струја оди во „Вк.распл.“ кај „потрошена електрична енергија“
+        /// и се пресметува исто како во Documents/Create.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateGroup(int group, DateOnly date, string actionType, List<GroupInvoiceItem> items)
+        {
+            bool send = actionType == "send";
+
+            var model = new GroupInvoiceResultViewModel { Group = group, Date = date, Send = send };
+
+            foreach (var item in (items ?? new List<GroupInvoiceItem>()).Where(x => x.Selected))
+            {
+                var result = new GroupInvoiceResult();
+                model.Results.Add(result);
+
+                try
+                {
+                    var products = await GetDefaultProductsForBuildingAsync(item.BuildingId, date);
+
+                    if (products.Building == null)
+                    {
+                        result.BuildingName = $"Зграда #{item.BuildingId}";
+                        result.Status = "Зградата не е пронајдена.";
+                        result.IsError = true;
+                        continue;
+                    }
+
+                    result.BuildingName = products.Building.Name ?? "";
+                    result.Electricity = ParseAmount(item.Electricity);
+
+                    if (result.Electricity.HasValue && result.Electricity.Value > 0)
+                    {
+                        var electricityRow = products.Products.FirstOrDefault(p =>
+                            p.ArticleNotes != null &&
+                            p.ArticleNotes.Contains("потрошена електрична енергија", StringComparison.OrdinalIgnoreCase));
+
+                        if (electricityRow == null)
+                        {
+                            result.Status = "Нема ред „потрошена електрична енергија“ – струјата не е внесена. ";
+                        }
+                        else
+                        {
+                            electricityRow.Total = result.Electricity.Value;
+                        }
+                    }
+
+                    // Исто како JS во Create ("init"): PriceWithTax / PriceWithTaxTotal по ред
+                    PrepareProductsLikeCreateForm(products.Products, products.CustomerCount);
+
+                    var document = new DocumentViewModel
+                    {
+                        BuildingId = products.Building.Id,
+                        Date = date,
+                        Building = new BuildingViewModel
+                        {
+                            Id = products.Building.Id,
+                            Name = products.Building.Name,
+                            BuildingProducts = products.Products
+                        }
+                    };
+
+                    var created = await CreateBuildingDocumentsAsync(document);
+
+                    if (created.AlreadyExists)
+                    {
+                        result.Status += "За овој месец веќе постои фактура – прескокнато.";
+                        result.IsError = true;
+                        continue;
+                    }
+
+                    result.Created = created.Documents.Count;
+
+                    if (send && created.Documents.Any())
+                    {
+                        var sendResult = await ProcessPrintAndSend(created.Documents, created.Building!, new List<Document>(), true, generatePdf: false);
+
+                        if (sendResult is ContentResult error)
+                        {
+                            result.Status += "Креирани, но грешка при праќање: " + error.Content?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l));
+                            result.IsError = true;
+                            continue;
+                        }
+
+                        result.Sent = true;
+                    }
+
+                    result.Status += created.Documents.Any()
+                        ? (send ? "Креирани и пратени." : "Креирани и зачувани.")
+                        : "Нема фактури (нема активни станари / артикли со цена).";
+                }
+                catch (Exception ex)
+                {
+                    result.Status += "Грешка: " + (ex.InnerException?.Message ?? ex.Message);
+                    result.IsError = true;
+                }
+            }
+
+            return View("CreateGroupResult", model);
+        }
+
+        /// <summary>
+        /// Стандардните артикли на зградата – исто како Create (GET) за Збирна (id = 0).
+        /// </summary>
+        private async Task<(Building? Building, List<BuildingProductViewModel> Products, int CustomerCount)>
+            GetDefaultProductsForBuildingAsync(int buildingId, DateOnly date)
+        {
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == buildingId,
+                inc => inc.Include(x => x.Customers).Include(x => x.BuildingProducts));
+
+            if (building == null)
+                return (null, new List<BuildingProductViewModel>(), 0);
+
+            List<BuildingProductViewModel> products;
+
+            if (building.BuildingProducts != null && building.BuildingProducts.Any())
+            {
+                products = App.FullMapper.Map<List<BuildingProductViewModel>>(building.BuildingProducts);
+            }
+            else
+            {
+                products = App.FullMapper.Map<List<BuildingProductViewModel>>(await _unitOfWork.Products.GetAllAsync());
+
+                foreach (var product in products.Where(p => p.ArticleNotes != null && p.ArticleNotes.ToLower().Contains("резервен")))
+                {
+                    if (building.ReserveFund != null)
+                        product.Price = building.ReserveFund.Value;
+                }
+            }
+
+            foreach (var product in products)
+            {
+                product.Id = 0;
+                if (product.PriceWithTax == null) product.PriceWithTax = 0;
+                if (product.Total == null) product.Total = 0;
+            }
+
+            // Ист број на станари како во формата Create
+            int customerCount = building.Customers?
+                .Count(x => !x.Hide && x.Inactive != true && x.ActiveDatum.HasValue && x.ActiveDatum <= date) ?? 0;
+
+            return (building, products, customerCount);
+        }
+
+        /// <summary>
+        /// Ги пополнува PriceWithTax / PriceWithTaxTotal исто како JS-от calculatePrice() во Create.
+        /// </summary>
+        private static void PrepareProductsLikeCreateForm(List<BuildingProductViewModel> products, int customerCount)
+        {
+            foreach (var product in products)
+            {
+                float total = product.Total ?? 0;
+                float price = product.Price;
+                float tax = total > 0 ? 0 : (product.Tax ?? 0);
+
+                if (total > 0)
+                {
+                    price = customerCount > 0 ? total / customerCount : total;
+                    product.Price = price;
+                }
+
+                string notes = product.ArticleNotes?.ToLowerInvariant() ?? "";
+                bool grossRow = notes.Contains("потрошена електрична енергија")
+                             || notes.Contains("одржување на лифт")
+                             || notes.Contains("гаража");
+
+                float priceWithTax = (total <= 0 && grossRow) || tax == 0
+                    ? price
+                    : price + (price * tax / 100);
+
+                product.PriceWithTax = (float)Math.Round(priceWithTax, 2);
+                product.PriceWithTaxTotal = (float)Math.Round(priceWithTax, 2);
+            }
+        }
+
+        private static float? ParseAmount(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+
+            var normalized = value.Trim().Replace(" ", "").Replace(",", ".");
+
+            return float.TryParse(normalized, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var amount)
+                ? amount
+                : null;
         }
 
         private Document CreateCustomerDocumentInMemory(Customer customer, DocumentViewModel document, Building building, int number)
@@ -1396,7 +1625,8 @@ namespace CleanHub.Controllers
       List<Document> documents,
       Building building,
       List<Document> allDebts,
-      bool send)
+      bool send,
+      bool generatePdf = true)
         {
             try
             {
@@ -1653,7 +1883,8 @@ namespace CleanHub.Controllers
                             // ====================================================
                             // CONVERT HTML -> PDF
                             // ====================================================
-                            if (!sendToMail || !isPayed)
+                            // generatePdf=false (збирна по група): само праќање, без PDF за печатење
+                            if (generatePdf && (!sendToMail || !isPayed))
                             {
 
 
@@ -1749,6 +1980,11 @@ namespace CleanHub.Controllers
                     // ============================================================
                     // CHECK FINAL PDF
                     // ============================================================
+
+                    if (!generatePdf)
+                    {
+                        return new OkResult();
+                    }
 
                     if (endDoc == null)
                     {
