@@ -3,6 +3,7 @@
     ViewData["Title"] = "Збирна фактура – Група " + Model.Group;
     var createdTotal = Model.Results.Sum(x => x.Created);
     var errors = Model.Results.Count(x => x.IsError);
+    var printable = Model.Results.Where(x => x.DocumentIds.Any()).ToList();
 }
 
 <div class="stat-grid mb-3">
@@ -25,9 +26,15 @@
 </div>
 
 <div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
-        <span>@(Model.Send ? "Креирани, зачувани и пратени" : "Креирани и зачувани")</span>
-        <a asp-action="Index" asp-controller="Documents" class="btn btn-primary btn-sm">Кон сметките</a>
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>@(Model.Send ? "Зачувани, пратени – PDF по зграда" : "Зачувани – PDF по зграда")</span>
+        <div class="d-flex gap-2">
+            @if (printable.Any())
+            {
+                <button type="button" class="btn btn-primary btn-sm" id="downloadAll">Преземи ги сите PDF (@printable.Count)</button>
+            }
+            <a asp-action="Index" asp-controller="Documents" class="btn btn-secondary btn-sm">Кон сметките</a>
+        </div>
     </div>
     <div class="table-responsive">
         <table class="table mb-0">
@@ -37,12 +44,13 @@
                     <th class="text-end">Струја (Вк.распл.)</th>
                     <th class="text-end">Фактури</th>
                     <th>Статус</th>
+                    <th class="text-end">PDF</th>
                 </tr>
             </thead>
             <tbody>
                 @if (!Model.Results.Any())
                 {
-                    <tr><td colspan="4" class="text-center text-muted">Не е избрана ниту една зграда.</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted">Не е избрана ниту една зграда.</td></tr>
                 }
                 @foreach (var r in Model.Results)
                 {
@@ -53,9 +61,91 @@
                         <td>
                             <span class="badge @(r.IsError ? "badge-light-danger" : "badge-light-success")">@r.Status</span>
                         </td>
+                        <td class="text-end text-nowrap">
+                            @if (r.DocumentIds.Any())
+                            {
+                                <a class="btn btn-outline-primary btn-sm gi-pdf"
+                                   data-name="@r.BuildingName"
+                                   asp-action="PrintGroupBuilding" asp-controller="Documents"
+                                   asp-route-buildingId="@r.BuildingId"
+                                   asp-route-ids="@string.Join(",", r.DocumentIds)"
+                                   asp-route-sent="@Model.Send">PDF</a>
+                                <span class="gi-pdf-status small text-muted ms-1"></span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">–</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>
 </div>
+
+<script>
+    (function () {
+        // PDF-овите се преземаат еден по еден (не сите одеднаш – за да не се преоптовари серверот)
+        const links = [...document.querySelectorAll('.gi-pdf')];
+        const allBtn = document.getElementById('downloadAll');
+        let running = false;
+
+        async function download(link) {
+            const status = link.parentElement.querySelector('.gi-pdf-status');
+            status.textContent = 'се креира…';
+            status.className = 'gi-pdf-status small text-muted ms-1';
+
+            try {
+                const response = await fetch(link.href);
+                const type = response.headers.get('Content-Type') || '';
+                if (!response.ok || !type.includes('pdf')) throw new Error(await response.text());
+
+                let fileName = (link.dataset.name || 'faktura') + '.pdf';
+                const disposition = response.headers.get('Content-Disposition') || '';
+                const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
+                if (match) fileName = decodeURIComponent(match[1] || match[2]);
+
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+                status.textContent = '✓ преземен';
+                status.className = 'gi-pdf-status small text-success ms-1';
+            } catch (err) {
+                status.textContent = 'грешка';
+                status.title = String(err.message || err).slice(0, 500);
+                status.className = 'gi-pdf-status small text-danger ms-1';
+            }
+        }
+
+        async function downloadAll() {
+            if (running) return;
+            running = true;
+            if (allBtn) allBtn.disabled = true;
+
+            for (const link of links) {
+                await download(link);
+            }
+
+            running = false;
+            if (allBtn) allBtn.disabled = false;
+        }
+
+        links.forEach(link => link.addEventListener('click', e => {
+            e.preventDefault();
+            if (!running) download(link);
+        }));
+
+        allBtn?.addEventListener('click', downloadAll);
+
+        // Автоматски по креирањето
+        if (links.length) downloadAll();
+    })();
+</script>

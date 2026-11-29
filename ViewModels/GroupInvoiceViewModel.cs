@@ -12,7 +12,10 @@ namespace CleanHub.ViewModels
     /// <summary>Резултат по зграда (се прикажува по креирањето).</summary>
     public class GroupInvoiceResult
     {
+        public int BuildingId { get; set; }
         public string BuildingName { get; set; } = "";
+        /// <summary>Креираните фактури (за PDF по зграда).</summary>
+        public List<int> DocumentIds { get; set; } = new();
         public int Created { get; set; }
         public float? Electricity { get; set; }
         public bool Sent { get; set; }

@@ -997,6 +997,7 @@ namespace CleanHub.Controllers
                         continue;
                     }
 
+                    result.BuildingId = products.Building.Id;
                     result.BuildingName = products.Building.Name ?? "";
                     result.Electricity = ParseAmount(item.Electricity);
 
@@ -1041,6 +1042,7 @@ namespace CleanHub.Controllers
                     }
 
                     result.Created = created.Documents.Count;
+                    result.DocumentIds = created.Documents.Select(d => d.Id).ToList();
 
                     if (send && created.Documents.Any())
                     {
@@ -1057,7 +1059,7 @@ namespace CleanHub.Controllers
                     }
 
                     result.Status += created.Documents.Any()
-                        ? (send ? "Креирани и пратени." : "Креирани и зачувани.")
+                        ? (send ? "Зачувани и пратени." : "Зачувани.")
                         : "Нема фактури (нема активни станари / артикли со цена).";
                 }
                 catch (Exception ex)
@@ -1068,6 +1070,46 @@ namespace CleanHub.Controllers
             }
 
             return View("CreateGroupResult", model);
+        }
+
+        /// <summary>
+        /// PDF за една зграда од збирната фактура (исто како „Зачувај и принтај“ во Create).
+        /// sent = true: исто како „Зачувај, прати и принтај“ – платените фактури што се пратени по е-пошта не се печатат.
+        /// </summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintGroupBuilding(int buildingId, string ids, bool sent = false)
+        {
+            var idList = (ids ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => int.TryParse(x, out var id) ? id : 0)
+                .Where(x => x > 0)
+                .ToList();
+
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == buildingId,
+                inc => inc.Include(x => x.Customers));
+
+            if (building == null || !idList.Any())
+                return NotFound("Нема фактури за печатење.");
+
+            var documents = await _unitOfWork.Documents.Query()
+                .Include(x => x.Books)
+                .Include(x => x.Customer)
+                .Where(x => idList.Contains(x.Id))
+                .OrderBy(x => x.Number)
+                .ToListAsync();
+
+            if (sent)
+            {
+                documents = documents
+                    .Where(x => !(x.PaymentStatus == PaymentStatus.Платено && !string.IsNullOrWhiteSpace(x.Customer?.Email)))
+                    .ToList();
+            }
+
+            if (!documents.Any())
+                return Content("Нема фактури за печатење за оваа зграда (сите се пратени по е-пошта).", "text/plain; charset=utf-8");
+
+            return await ProcessPrintAndSend(documents, building, new List<Document>(), false);
         }
 
         /// <summary>
