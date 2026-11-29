@@ -968,148 +968,122 @@ namespace CleanHub.Controllers
         }
 
         /// <summary>
-        /// Креира фактури за сите штиклирани згради од групата одеднаш.
-        /// Сумата за струја оди во „Вк.распл.“ кај „потрошена електрична енергија“
-        /// и се пресметува исто како во Documents/Create.
+        /// Збирна по група – ЕДНА зграда (модалот ги вика зградите една по една).
+        /// Исто како Create:
+        ///  - print: зачувај и врати PDF за зградата (сите фактури)
+        ///  - send:  зачувај, прати е-пошта САМО на неплатените што имаат е-пошта,
+        ///           PDF САМО за неплатените (платените од претплата ниту се праќаат ниту се печатат)
+        /// Враќа PDF, или JSON { ok, message } кога нема што да се печати / има проблем.
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateGroup(int group, DateOnly date, string actionType, List<GroupInvoiceItem> items)
+        public async Task<IActionResult> CreateGroupBuilding(int buildingId, DateOnly date, string actionType, string? electricity)
         {
             bool send = actionType == "send";
 
-            var model = new GroupInvoiceResultViewModel { Group = group, Date = date, Send = send };
-
-            foreach (var item in (items ?? new List<GroupInvoiceItem>()).Where(x => x.Selected))
+            try
             {
-                var result = new GroupInvoiceResult();
-                model.Results.Add(result);
+                var products = await GetDefaultProductsForBuildingAsync(buildingId, date);
 
-                try
+                if (products.Building == null)
+                    return Json(new { ok = false, message = "Зградата не е пронајдена." });
+
+                string note = "";
+                var amount = ParseAmount(electricity);
+
+                if (amount.HasValue && amount.Value > 0)
                 {
-                    var products = await GetDefaultProductsForBuildingAsync(item.BuildingId, date);
+                    var electricityRow = products.Products.FirstOrDefault(p =>
+                        p.ArticleNotes != null &&
+                        p.ArticleNotes.Contains("потрошена електрична енергија", StringComparison.OrdinalIgnoreCase));
 
-                    if (products.Building == null)
-                    {
-                        result.BuildingName = $"Зграда #{item.BuildingId}";
-                        result.Status = "Зградата не е пронајдена.";
-                        result.IsError = true;
-                        continue;
-                    }
-
-                    result.BuildingId = products.Building.Id;
-                    result.BuildingName = products.Building.Name ?? "";
-                    result.Electricity = ParseAmount(item.Electricity);
-
-                    if (result.Electricity.HasValue && result.Electricity.Value > 0)
-                    {
-                        var electricityRow = products.Products.FirstOrDefault(p =>
-                            p.ArticleNotes != null &&
-                            p.ArticleNotes.Contains("потрошена електрична енергија", StringComparison.OrdinalIgnoreCase));
-
-                        if (electricityRow == null)
-                        {
-                            result.Status = "Нема ред „потрошена електрична енергија“ – струјата не е внесена. ";
-                        }
-                        else
-                        {
-                            electricityRow.Total = result.Electricity.Value;
-                        }
-                    }
-
-                    // Исто како JS во Create ("init"): PriceWithTax / PriceWithTaxTotal по ред
-                    PrepareProductsLikeCreateForm(products.Products, products.CustomerCount);
-
-                    var document = new DocumentViewModel
-                    {
-                        BuildingId = products.Building.Id,
-                        Date = date,
-                        Building = new BuildingViewModel
-                        {
-                            Id = products.Building.Id,
-                            Name = products.Building.Name,
-                            BuildingProducts = products.Products
-                        }
-                    };
-
-                    var created = await CreateBuildingDocumentsAsync(document);
-
-                    if (created.AlreadyExists)
-                    {
-                        result.Status += "За овој месец веќе постои фактура – прескокнато.";
-                        result.IsError = true;
-                        continue;
-                    }
-
-                    result.Created = created.Documents.Count;
-                    result.DocumentIds = created.Documents.Select(d => d.Id).ToList();
-
-                    if (send && created.Documents.Any())
-                    {
-                        var sendResult = await ProcessPrintAndSend(created.Documents, created.Building!, new List<Document>(), true, generatePdf: false);
-
-                        if (sendResult is ContentResult error)
-                        {
-                            result.Status += "Креирани, но грешка при праќање: " + error.Content?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l));
-                            result.IsError = true;
-                            continue;
-                        }
-
-                        result.Sent = true;
-                    }
-
-                    result.Status += created.Documents.Any()
-                        ? (send ? "Зачувани и пратени." : "Зачувани.")
-                        : "Нема фактури (нема активни станари / артикли со цена).";
+                    if (electricityRow == null)
+                        note = "Нема ред „потрошена електрична енергија“ – струјата не е внесена. ";
+                    else
+                        electricityRow.Total = amount.Value;
                 }
-                catch (Exception ex)
+
+                // Исто како JS во Create ("init"): PriceWithTax / PriceWithTaxTotal по ред
+                PrepareProductsLikeCreateForm(products.Products, products.CustomerCount);
+
+                var document = new DocumentViewModel
                 {
-                    result.Status += "Грешка: " + (ex.InnerException?.Message ?? ex.Message);
-                    result.IsError = true;
+                    BuildingId = products.Building.Id,
+                    Date = date,
+                    Building = new BuildingViewModel
+                    {
+                        Id = products.Building.Id,
+                        Name = products.Building.Name,
+                        BuildingProducts = products.Products
+                    }
+                };
+
+                var created = await CreateBuildingDocumentsAsync(document);
+
+                if (created.AlreadyExists)
+                    return Json(new { ok = false, message = note + "За овој месец веќе постои фактура – прескокнато." });
+
+                if (!created.Documents.Any())
+                    return Json(new { ok = false, message = note + "Нема фактури (нема активни станари / артикли со цена)." });
+
+                var building = created.Building!;
+                var documentsForPdf = created.Documents;
+
+                if (send)
+                {
+                    // Само неплатените (платените од претплата не се ни праќаат ни печатат)
+                    var unpaid = created.Documents
+                        .Where(d => d.PaymentStatus != PaymentStatus.Платено)
+                        .ToList();
+
+                    var toMail = unpaid
+                        .Where(d => !string.IsNullOrWhiteSpace(
+                            d.Customer?.Email ?? building.Customers.FirstOrDefault(c => c.Id == d.CustomerId)?.Email))
+                        .ToList();
+
+                    if (toMail.Any())
+                    {
+                        var mailResult = await ProcessPrintAndSend(toMail, building, new List<Document>(), true, generatePdf: false);
+                        if (mailResult is ContentResult mailError)
+                        {
+                            return Json(new
+                            {
+                                ok = false,
+                                message = note + $"Креирани {created.Documents.Count} фактури, но грешка при праќање: " +
+                                          mailError.Content?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l))
+                            });
+                        }
+                    }
+
+                    documentsForPdf = unpaid;
+
+                    if (!documentsForPdf.Any())
+                        return Json(new { ok = true, message = note + $"Креирани {created.Documents.Count} фактури – сите се платени од претплата, нема PDF." });
                 }
+
+                var pdf = await ProcessPrintAndSend(documentsForPdf, building, new List<Document>(), false);
+
+                if (pdf is FileContentResult file)
+                {
+                    Response.Headers["X-Invoices-Created"] = created.Documents.Count.ToString();
+                    Response.Headers["X-Invoices-Printed"] = documentsForPdf.Count.ToString();
+                    if (!string.IsNullOrEmpty(note))
+                        Response.Headers["X-Invoice-Note"] = Uri.EscapeDataString(note.Trim());
+                    return file;
+                }
+
+                var pdfError = (pdf as ContentResult)?.Content;
+                return Json(new
+                {
+                    ok = false,
+                    message = note + $"Креирани {created.Documents.Count} фактури, но грешка при PDF: " +
+                              pdfError?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l))
+                });
             }
-
-            return View("CreateGroupResult", model);
-        }
-
-        /// <summary>
-        /// PDF за една зграда од збирната фактура (исто како „Зачувај и принтај“ во Create).
-        /// sent = true: исто како „Зачувај, прати и принтај“ – платените фактури што се пратени по е-пошта не се печатат.
-        /// </summary>
-        [HttpGet]
-        public async Task<IActionResult> PrintGroupBuilding(int buildingId, string ids, bool sent = false)
-        {
-            var idList = (ids ?? "")
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(x => int.TryParse(x, out var id) ? id : 0)
-                .Where(x => x > 0)
-                .ToList();
-
-            var building = await _unitOfWork.Buildings.GetByIdAsync(
-                x => x.Id == buildingId,
-                inc => inc.Include(x => x.Customers));
-
-            if (building == null || !idList.Any())
-                return NotFound("Нема фактури за печатење.");
-
-            var documents = await _unitOfWork.Documents.Query()
-                .Include(x => x.Books)
-                .Include(x => x.Customer)
-                .Where(x => idList.Contains(x.Id))
-                .OrderBy(x => x.Number)
-                .ToListAsync();
-
-            if (sent)
+            catch (Exception ex)
             {
-                documents = documents
-                    .Where(x => !(x.PaymentStatus == PaymentStatus.Платено && !string.IsNullOrWhiteSpace(x.Customer?.Email)))
-                    .ToList();
+                return Json(new { ok = false, message = "Грешка: " + (ex.InnerException?.Message ?? ex.Message) });
             }
-
-            if (!documents.Any())
-                return Content("Нема фактури за печатење за оваа зграда (сите се пратени по е-пошта).", "text/plain; charset=utf-8");
-
-            return await ProcessPrintAndSend(documents, building, new List<Document>(), false);
         }
 
         /// <summary>

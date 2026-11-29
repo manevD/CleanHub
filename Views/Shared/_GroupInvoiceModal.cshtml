@@ -34,6 +34,13 @@
     #groupInvoiceModal .gi-list-head { position: sticky; top: 0; z-index: 1; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .78rem; font-weight: 650; color: var(--text-2); }
     #groupInvoiceModal .gi-row + .gi-row { border-top: 1px solid var(--border); }
     #groupInvoiceModal .gi-row .gi-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #groupInvoiceModal .gi-status { display: block; font-size: .75rem; font-weight: 500; white-space: normal; }
+    #groupInvoiceModal .gi-status.is-busy { color: var(--text-3); }
+    #groupInvoiceModal .gi-status.is-ok { color: var(--success); }
+    #groupInvoiceModal .gi-status.is-warn { color: var(--warning); }
+    #groupInvoiceModal .gi-status.is-err { color: var(--danger); }
+    #groupInvoiceModal.is-running .gi-cube,
+    #groupInvoiceModal.is-running .gi-action span { pointer-events: none; opacity: .6; }
     #groupInvoiceModal .gi-row.is-off .gi-name { color: var(--text-3); text-decoration: line-through; }
     #groupInvoiceModal .gi-row input[type="text"] { text-align: right; }
     #groupInvoiceModal .gi-empty { padding: 26px 12px; text-align: center; color: var(--text-3); font-size: .9rem; }
@@ -56,7 +63,7 @@
 <div class="modal fade" id="groupInvoiceModal" tabindex="-1" aria-labelledby="groupInvoiceModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <form id="groupInvoiceForm" method="post" asp-action="CreateGroup" asp-controller="Documents">
+            <form id="groupInvoiceForm" method="post" asp-action="CreateGroupBuilding" asp-controller="Documents">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="group" id="giGroup" value="" />
 
@@ -97,11 +104,11 @@
                         <div class="gi-actions">
                             <label class="gi-action">
                                 <input type="radio" name="actionType" value="print" checked />
-                                <span>Зачувај и принтај<small>PDF посебно за секоја зграда</small></span>
+                                <span>Креирај, зачувај и принтај<small>PDF посебно за секоја зграда</small></span>
                             </label>
                             <label class="gi-action">
                                 <input type="radio" name="actionType" value="send" />
-                                <span>Зачувај, прати и принтај<small>Е-пошта + PDF за секоја зграда</small></span>
+                                <span>Креирај, зачувај и прати<small>Е-пошта и PDF само за неплатените</small></span>
                             </label>
                         </div>
                     </div>
@@ -142,7 +149,7 @@
         function esc(text) {
             const d = document.createElement('div');
             d.textContent = text ?? '';
-            return d.innerHTML;
+            return d.innerHTML.replace(/"/g, '&quot;');
         }
 
         function updateSubmit() {
@@ -196,10 +203,9 @@
                 buildings.forEach((b, i) => {
                     html += `
                         <div class="gi-row">
-                            <input type="hidden" name="items[${i}].BuildingId" value="${b.id}">
-                            <input type="checkbox" class="form-check-input m-0 gi-check" name="items[${i}].Selected" value="true" checked aria-label="${esc(b.name)}">
-                            <span class="gi-name" title="${esc(b.name)}">${esc(b.name)}</span>
-                            <input type="text" inputmode="decimal" class="form-control form-control-sm" name="items[${i}].Electricity" placeholder="0,00" autocomplete="off">
+                            <input type="checkbox" class="form-check-input m-0 gi-check" data-id="${b.id}" data-name="${esc(b.name)}" checked aria-label="${esc(b.name)}">
+                            <span class="gi-name" title="${esc(b.name)}">${esc(b.name)}<span class="gi-status"></span></span>
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm gi-amount" placeholder="0,00" autocomplete="off">
                         </div>`;
                 });
 
@@ -234,20 +240,119 @@
             }
         });
 
-        form.addEventListener('submit', e => {
-            const count = list.querySelectorAll('.gi-check:checked').length;
+        // ================= КРЕИРАЊЕ: зграда по зграда =================
+        let running = false;
+
+        function setStatus(row, text, cls) {
+            const el = row.querySelector('.gi-status');
+            el.textContent = text;
+            el.className = 'gi-status ' + (cls || '');
+        }
+
+        function saveBlob(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
+        function fileNameFrom(response, fallback) {
+            const d = response.headers.get('Content-Disposition') || '';
+            const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(d);
+            return m ? decodeURIComponent(m[1] || m[2]) : fallback;
+        }
+
+        async function createBuilding(row, check, date, actionType, token) {
+            const data = new FormData();
+            data.append('__RequestVerificationToken', token);
+            data.append('buildingId', check.dataset.id);
+            data.append('date', date);
+            data.append('actionType', actionType);
+            data.append('electricity', row.querySelector('.gi-amount')?.value || '');
+
+            setStatus(row, 'се креира…', 'is-busy');
+
+            try {
+                const response = await fetch(form.action, { method: 'POST', body: data });
+                const type = response.headers.get('Content-Type') || '';
+
+                if (response.ok && type.includes('pdf')) {
+                    saveBlob(await response.blob(), fileNameFrom(response, check.dataset.name + '.pdf'));
+                    const created = response.headers.get('X-Invoices-Created');
+                    const printed = response.headers.get('X-Invoices-Printed');
+                    const note = decodeURIComponent(response.headers.get('X-Invoice-Note') || '');
+                    let text = `✓ ${created} фактури`;
+                    if (printed && printed !== created) text += `, PDF: ${printed} неплатени`;
+                    setStatus(row, (note ? note + ' ' : '') + text + (actionType === 'send' ? ' – пратени и PDF преземен' : ' – PDF преземен'), note ? 'is-warn' : 'is-ok');
+                    return true;
+                }
+
+                if (type.includes('json')) {
+                    const json = await response.json();
+                    setStatus(row, json.message || 'Грешка', json.ok ? 'is-ok' : 'is-err');
+                    return !!json.ok;
+                }
+
+                setStatus(row, `Грешка (${response.status})`, 'is-err');
+                return false;
+            } catch (err) {
+                setStatus(row, 'Грешка при врска со серверот', 'is-err');
+                return false;
+            }
+        }
+
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (running) return;
+
+            const checks = [...list.querySelectorAll('.gi-check:checked')];
             const send = form.querySelector('input[name="actionType"]:checked')?.value === 'send';
             const question = send
-                ? `Да се креираат И ПРАТАТ фактури за ${count} згради?`
-                : `Да се креираат фактури за ${count} згради?`;
+                ? `Да се креираат и ПРАТАТ фактури за ${checks.length} згради?\n(Е-пошта и PDF само за неплатените.)`
+                : `Да се креираат фактури и PDF за ${checks.length} згради?`;
 
-            if (!count || !window.confirm(question)) {
-                e.preventDefault();
-                return;
+            if (!checks.length || !window.confirm(question)) return;
+
+            const date = document.getElementById('giDate').value;
+            const actionType = send ? 'send' : 'print';
+            const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            running = true;
+            modalEl.classList.add('is-running');
+            submitBtn.disabled = true;
+            list.querySelectorAll('input').forEach(i => i.disabled = true);
+
+            let ok = 0;
+            for (let i = 0; i < checks.length; i++) {
+                submitBtn.textContent = `Зграда ${i + 1} од ${checks.length}…`;
+                const row = checks[i].closest('.gi-row');
+                row.scrollIntoView({ block: 'nearest' });
+                if (await createBuilding(row, checks[i], date, actionType, token)) ok++;
             }
 
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Се креираат фактури…';
+            running = false;
+            modalEl.classList.remove('is-running');
+            submitBtn.textContent = `Готово: ${ok} од ${checks.length}`;
+        });
+
+        // Додека креира – модалот не се затвора
+        modalEl.addEventListener('hide.bs.modal', e => {
+            if (running) e.preventDefault();
+        });
+
+        // Ново отворање по завршување -> почни одново
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            if (!running && submitBtn.textContent.startsWith('Готово')) {
+                groupInput.value = '';
+                cubes.forEach(c => { c.classList.remove('is-active'); c.setAttribute('aria-pressed', 'false'); });
+                list.innerHTML = '<div class="gi-empty">Избери група за да се прикажат зградите.</div>';
+                submitBtn.textContent = 'Креирај';
+                submitBtn.disabled = true;
+            }
         });
     })();
 </script>
