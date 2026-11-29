@@ -453,16 +453,18 @@
             let total = parseNumber(totalInput?.value);
             let price = parseNumber(priceInput?.value);
 
-            // 👉 КЛУЧНО: Ако Total има вредност (>0), Tax се игнорира (станува 0)
-            let tax = (total > 0) ? 0 : parseNumber(taxInput?.value);
-
-            if (source === "total" && total > 0) {
-                price = customerCount > 0 ? total / customerCount : total;
-                if (priceInput) priceInput.value = formatNumber(price);
-            }
-
+            let tax = parseNumber(taxInput?.value);
             let priceWithTax;
-            if (total <= 0 && isGrossPriceRow(row)) {
+
+            if (total > 0) {
+                // 👉 КЛУЧНО: Вк.распл. веќе е СО ДДВ.
+                // 1200 / 6 станари = 200 по станар (Цена) -> ДДВ НЕ се додава повторно,
+                // само се извлекува: Цена без ДДВ = 200 / 1,18 = 169,49
+                priceWithTax = customerCount > 0 ? total / customerCount : total;
+                const rate = isGrossPriceRow(row) ? 18 : tax; // исто како серверот
+                price = rate > 0 ? priceWithTax / (1 + rate / 100) : priceWithTax;
+                if (priceInput && source !== "price") priceInput.value = formatNumber(price);
+            } else if (isGrossPriceRow(row)) {
                 // струја / лифт / гаража: внесената цена веќе е со ДДВ (исто како на серверот)
                 priceWithTax = price;
             } else {

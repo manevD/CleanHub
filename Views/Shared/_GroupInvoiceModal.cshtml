@@ -394,9 +394,13 @@
         const money = v => (v ?? 0).toLocaleString('mk-MK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         function renderFields(panel, data, newNotes) {
+            panel.dataset.customers = data.customerCount || 0;
             const items = (data.products || []).map(p => {
                 const total = num(p.total);
-                const price = total > 0 ? `Вк.распл. ${money(total)}` : `${money(num(p.priceWithTax) || num(p.price))} ден.`;
+                const count = num(data.customerCount);
+                const price = total > 0
+                    ? `Вк.распл. ${money(total)}${count > 0 ? ` → ${money(total / count)} по станар` : ''}`
+                    : `${money(num(p.priceWithTax) || num(p.price))} ден.`;
                 const isNew = newNotes && p.notes === newNotes;
                 return `<li class="${isNew ? 'is-new' : ''}"><span>${esc(p.notes || '–')}${isNew ? ' ✓ зачувано' : ''}</span><span class="gi-fp">${num(p.tax)}% · ${price}</span></li>`;
             }).join('');
@@ -408,9 +412,20 @@
             const tax = num(panel.querySelector('.gi-f-tax').value);
             const price = num(panel.querySelector('.gi-f-price').value);
             const total = num(panel.querySelector('.gi-f-total').value);
-            panel.querySelector('.gi-calc').textContent = total > 0
-                ? `Вк.распл. ${money(total)} се дели на станарите (веќе со ДДВ).`
-                : (price > 0 ? `Цена со ДДВ: ${money(price + price * tax / 100)} ден. по станар.` : '');
+            const count = num(panel.dataset.customers);
+
+            if (total > 0) {
+                // Исто како Create: Вк.распл. е СО ДДВ -> се дели на станарите, ДДВ само се извлекува
+                const gross = count > 0 ? total / count : total;
+                const net = tax > 0 ? gross / (1 + tax / 100) : gross;
+                panel.querySelector('.gi-calc').textContent = count > 0
+                    ? `${money(total)} ÷ ${count} станари = ${money(gross)} по станар со ДДВ · без ДДВ ${money(net)}`
+                    : `Вк.распл. ${money(total)} се дели на станарите (веќе со ДДВ).`;
+            } else {
+                panel.querySelector('.gi-calc').textContent = price > 0
+                    ? `Цена со ДДВ: ${money(price + price * tax / 100)} ден. по станар.`
+                    : '';
+            }
         }
 
         async function openFields(button) {

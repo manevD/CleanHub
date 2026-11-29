@@ -9,9 +9,15 @@ namespace CleanHub.Helpers
         // Оригинална бруто цена по ред (живее само додека живее редот од барањето).
         private static readonly ConditionalWeakTable<BuildingProductViewModel, StrongBox<float>> OriginalGrossPrices = new();
 
+        /// <param name="totalIncludesTax">
+        /// true (Documents/Create и збирна по група): „Вк.распл.“ (Total) веќе е СО ДДВ.
+        /// Пример: 1200 ден. / 6 станари = 200 ден. по станар (Цена со ДДВ),
+        /// Цена без ДДВ = 200 / 1,18 = 169,49 – ДДВ не се додава дополнително.
+        /// </param>
         public void CalculatePrices(
             List<BuildingProductViewModel> buildingProducts,
-            Customer customer)
+            Customer customer,
+            bool totalIncludesTax = false)
         {
             foreach (var product in buildingProducts)
             {
@@ -90,6 +96,30 @@ namespace CleanHub.Helpers
                         "гаража",
                         StringComparison.OrdinalIgnoreCase)
                     ;
+
+                // =========================================================
+                // Create / збирна: Вк.распл. е бруто (со ДДВ)
+                // -> цена по станар = Total / станари (НЕ се додава ДДВ)
+                // =========================================================
+
+                if (totalIncludesTax &&
+                    product.Total.HasValue &&
+                    product.Total.Value > 0)
+                {
+                    float grossPerCustomer = product.Total.Value / customerCount;
+
+                    float taxRate = noTaxCalculation
+                        ? 18f
+                        : (product.Tax ?? 0f);
+
+                    product.Price = taxRate > 0
+                        ? grossPerCustomer / (1 + taxRate / 100f)
+                        : grossPerCustomer;
+
+                    product.PriceWithTax = grossPerCustomer;
+                    product.PriceWithTaxTotal = grossPerCustomer;
+                    continue;
+                }
 
                 if (noTaxCalculation)
                 {

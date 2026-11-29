@@ -1096,7 +1096,7 @@ namespace CleanHub.Controllers
         {
             var building = await _unitOfWork.Buildings.GetByIdAsync(
                 x => x.Id == buildingId,
-                inc => inc.Include(x => x.BuildingProducts));
+                inc => inc.Include(x => x.BuildingProducts).Include(x => x.Customers));
 
             if (building == null)
                 return NotFound();
@@ -1120,7 +1120,7 @@ namespace CleanHub.Controllers
 
             var building = await _unitOfWork.Buildings.GetByIdAsync(
                 x => x.Id == buildingId,
-                inc => inc.Include(x => x.BuildingProducts));
+                inc => inc.Include(x => x.BuildingProducts).Include(x => x.Customers));
 
             if (building == null)
                 return NotFound(new { error = "Зградата не е пронајдена." });
@@ -1187,7 +1187,9 @@ namespace CleanHub.Controllers
                     .Select(x => new { notes = x.ArticleNotes, tax = x.Tax, price = x.Price, priceWithTax = x.PriceWithTax, total = x.Total })
                     .ToList<object>();
 
-            return new { own, products };
+            int customerCount = building.Customers?.Count(x => !x.Hide && x.Inactive != true) ?? 0;
+
+            return new { own, products, customerCount };
         }
 
         /// <summary>
@@ -1338,7 +1340,8 @@ namespace CleanHub.Controllers
             var calculator = new PriceCalculator(building.Customers.ToList());
             var tempBuildingProducts = GetProductsForCustomer(document.Building?.BuildingProducts, customer, building.Customers.Any(x => x.SetCost));
 
-            calculator.CalculatePrices(tempBuildingProducts, customer);
+            // Create / збирна: Вк.распл. веќе е со ДДВ -> не додавај ДДВ повторно
+            calculator.CalculatePrices(tempBuildingProducts, customer, totalIncludesTax: true);
 
             //if (tempBuildingProducts != null)
             //{
