@@ -30,9 +30,32 @@
     /* Листа на згради */
     #groupInvoiceModal .gi-list { border: 1px solid var(--border); border-radius: var(--radius); max-height: 340px; overflow-y: auto; background: var(--surface); }
     #groupInvoiceModal .gi-list-head,
-    #groupInvoiceModal .gi-row { display: grid; grid-template-columns: 28px 1fr 150px; align-items: center; gap: 10px; padding: 8px 12px; }
+    #groupInvoiceModal .gi-row { display: grid; grid-template-columns: 28px 1fr 130px 32px; align-items: center; gap: 10px; padding: 8px 12px; }
     #groupInvoiceModal .gi-list-head { position: sticky; top: 0; z-index: 1; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .78rem; font-weight: 650; color: var(--text-2); }
-    #groupInvoiceModal .gi-row + .gi-row { border-top: 1px solid var(--border); }
+    #groupInvoiceModal .gi-row + .gi-row,
+    #groupInvoiceModal .gi-fields + .gi-row { border-top: 1px solid var(--border); }
+
+    /* „+“ ново поле кај зградата */
+    #groupInvoiceModal .gi-plus {
+        width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+        border: 1.5px solid var(--border-strong); border-radius: 8px; background: var(--surface);
+        color: var(--brand); font-size: 1.15rem; font-weight: 700; line-height: 1; cursor: pointer; transition: all .15s var(--ease);
+    }
+    #groupInvoiceModal .gi-plus:hover { border-color: var(--brand); background: var(--brand-50); }
+    #groupInvoiceModal .gi-plus[aria-expanded="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+    #groupInvoiceModal .gi-fields { padding: 10px 12px 12px 50px; background: var(--surface-2); border-top: 1px dashed var(--border); }
+    #groupInvoiceModal .gi-fields-list { margin: 0 0 10px; padding: 0; list-style: none; font-size: .8rem; }
+    #groupInvoiceModal .gi-fields-list li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--border); }
+    #groupInvoiceModal .gi-fields-list li.is-new { color: var(--success); font-weight: 650; }
+    #groupInvoiceModal .gi-fields-list .gi-fp { color: var(--text-2); white-space: nowrap; }
+    #groupInvoiceModal .gi-add { display: grid; grid-template-columns: 1fr 64px 100px 100px auto; gap: 6px; align-items: end; }
+    #groupInvoiceModal .gi-add label { display: block; font-size: .7rem; font-weight: 650; color: var(--text-2); margin-bottom: 2px; }
+    #groupInvoiceModal .gi-add .gi-calc { font-size: .72rem; color: var(--text-3); grid-column: 1 / -1; }
+    #groupInvoiceModal .gi-add .gi-err { font-size: .75rem; color: var(--danger); grid-column: 1 / -1; }
+    @@media (max-width: 575px) {
+        #groupInvoiceModal .gi-fields { padding-left: 12px; }
+        #groupInvoiceModal .gi-add { grid-template-columns: 1fr 1fr; }
+    }
     #groupInvoiceModal .gi-row .gi-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #groupInvoiceModal .gi-status { display: block; font-size: .75rem; font-weight: 500; white-space: normal; }
     #groupInvoiceModal .gi-status.is-busy { color: var(--text-3); }
@@ -200,6 +223,7 @@
                         <input type="checkbox" class="form-check-input m-0" id="giAll" checked aria-label="Сите">
                         <span>Зграда (${buildings.length})</span>
                         <span class="text-end">Струја – Вк.распл.</span>
+                        <span></span>
                     </div>`;
 
                 buildings.forEach((b, i) => {
@@ -208,7 +232,9 @@
                             <input type="checkbox" class="form-check-input m-0 gi-check" data-id="${b.id}" data-name="${esc(b.name)}" checked aria-label="${esc(b.name)}">
                             <span class="gi-name" title="${esc(b.name)}">${esc(b.name)}<span class="gi-status"></span></span>
                             <input type="text" inputmode="decimal" class="form-control form-control-sm gi-amount" placeholder="0,00" autocomplete="off">
-                        </div>`;
+                            <button type="button" class="gi-plus" data-id="${b.id}" aria-expanded="false" title="Ново поле за ${esc(b.name)}" aria-label="Ново поле за ${esc(b.name)}">+</button>
+                        </div>
+                        <div class="gi-fields" hidden></div>`;
                 });
 
                 list.innerHTML = html;
@@ -234,9 +260,15 @@
 
         // Enter во полето за струја -> следно поле (не праќај ја формата)
         list.addEventListener('keydown', e => {
-            if (e.key === 'Enter' && e.target.matches('input[type="text"]')) {
+            if (e.key === 'Enter' && e.target.closest('.gi-fields')) {
+                // Enter во формата за ново поле -> додади (не ја праќај збирната)
                 e.preventDefault();
-                const inputs = [...list.querySelectorAll('input[type="text"]:not(:disabled)')];
+                e.target.closest('.gi-fields').querySelector('.gi-add-btn')?.click();
+                return;
+            }
+            if (e.key === 'Enter' && e.target.matches('.gi-amount')) {
+                e.preventDefault();
+                const inputs = [...list.querySelectorAll('.gi-amount:not(:disabled)')];
                 const next = inputs[inputs.indexOf(e.target) + 1];
                 if (next) next.focus();
             }
@@ -339,7 +371,7 @@
             running = true;
             modalEl.classList.add('is-running');
             submitBtn.disabled = true;
-            list.querySelectorAll('input').forEach(i => i.disabled = true);
+            list.querySelectorAll('input, button').forEach(i => i.disabled = true);
 
             let ok = 0;
             for (let i = 0; i < checks.length; i++) {
@@ -352,6 +384,111 @@
             running = false;
             modalEl.classList.remove('is-running');
             submitBtn.textContent = `Готово: ${ok} од ${checks.length}`;
+        });
+
+        // ================= „+“ НОВО ПОЛЕ КАЈ ЗГРАДАТА (се зачувува трајно) =================
+        const fieldsUrl = '@Url.Action("GroupBuildingProducts", "Documents")';
+        const addFieldUrl = '@Url.Action("AddGroupBuildingProduct", "Documents")';
+
+        const num = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+        const money = v => (v ?? 0).toLocaleString('mk-MK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        function renderFields(panel, data, newNotes) {
+            const items = (data.products || []).map(p => {
+                const total = num(p.total);
+                const price = total > 0 ? `Вк.распл. ${money(total)}` : `${money(num(p.priceWithTax) || num(p.price))} ден.`;
+                const isNew = newNotes && p.notes === newNotes;
+                return `<li class="${isNew ? 'is-new' : ''}"><span>${esc(p.notes || '–')}${isNew ? ' ✓ зачувано' : ''}</span><span class="gi-fp">${num(p.tax)}% · ${price}</span></li>`;
+            }).join('');
+
+            panel.querySelector('.gi-fields-list').innerHTML = items || '<li><span class="text-muted">Нема полиња.</span></li>';
+        }
+
+        function calcHint(panel) {
+            const tax = num(panel.querySelector('.gi-f-tax').value);
+            const price = num(panel.querySelector('.gi-f-price').value);
+            const total = num(panel.querySelector('.gi-f-total').value);
+            panel.querySelector('.gi-calc').textContent = total > 0
+                ? `Вк.распл. ${money(total)} се дели на станарите (веќе со ДДВ).`
+                : (price > 0 ? `Цена со ДДВ: ${money(price + price * tax / 100)} ден. по станар.` : '');
+        }
+
+        async function openFields(button) {
+            const panel = button.closest('.gi-row').nextElementSibling;
+            const open = button.getAttribute('aria-expanded') !== 'true';
+
+            button.setAttribute('aria-expanded', open);
+            panel.hidden = !open;
+            if (!open || panel.dataset.loaded) return;
+
+            panel.innerHTML = `
+                <ul class="gi-fields-list"><li><span class="text-muted">Се вчитува…</span></li></ul>
+                <div class="gi-add">
+                    <div><label>Опис</label><input type="text" class="form-control form-control-sm gi-f-notes" placeholder="пр. Поправка на врата"></div>
+                    <div><label>Данок</label><input type="text" inputmode="decimal" class="form-control form-control-sm gi-f-tax" value="18"></div>
+                    <div><label>Цена без ДДВ</label><input type="text" inputmode="decimal" class="form-control form-control-sm gi-f-price" placeholder="0,00"></div>
+                    <div><label>или Вк.распл.</label><input type="text" inputmode="decimal" class="form-control form-control-sm gi-f-total" placeholder="0,00"></div>
+                    <button type="button" class="btn btn-primary btn-sm gi-add-btn" data-id="${button.dataset.id}">Додади</button>
+                    <div class="gi-calc"></div>
+                    <div class="gi-err"></div>
+                </div>`;
+            panel.dataset.loaded = '1';
+            panel.addEventListener('input', () => calcHint(panel));
+
+            try {
+                const response = await fetch(`${fieldsUrl}?buildingId=${button.dataset.id}`, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+                renderFields(panel, await response.json());
+            } catch (err) {
+                panel.querySelector('.gi-fields-list').innerHTML = '<li><span class="text-danger">Грешка при вчитување на полињата.</span></li>';
+            }
+            panel.querySelector('.gi-f-notes').focus();
+        }
+
+        async function addField(button) {
+            const panel = button.closest('.gi-fields');
+            const err = panel.querySelector('.gi-err');
+            const notes = panel.querySelector('.gi-f-notes').value.trim();
+            const price = panel.querySelector('.gi-f-price').value.trim();
+            const total = panel.querySelector('.gi-f-total').value.trim();
+            err.textContent = '';
+
+            if (!notes) { err.textContent = 'Внеси опис.'; return; }
+            if (num(price) <= 0 && num(total) <= 0) { err.textContent = 'Внеси цена без ДДВ или Вк.распл.'; return; }
+
+            const data = new FormData();
+            data.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
+            data.append('buildingId', button.dataset.id);
+            data.append('articleNotes', notes);
+            data.append('tax', panel.querySelector('.gi-f-tax').value);
+            data.append('price', price);
+            data.append('total', total);
+
+            button.disabled = true;
+            button.textContent = 'Се зачувува…';
+
+            try {
+                const response = await fetch(addFieldUrl, { method: 'POST', body: data });
+                const json = await response.json().catch(() => ({}));
+                if (!response.ok) throw new Error(json.error || `Грешка ${response.status}`);
+
+                renderFields(panel, json, notes);
+                panel.querySelectorAll('.gi-f-notes, .gi-f-price, .gi-f-total').forEach(i => i.value = '');
+                panel.querySelector('.gi-calc').textContent = '';
+                panel.querySelector('.gi-f-notes').focus();
+            } catch (e2) {
+                err.textContent = e2.message || 'Грешка при зачувување.';
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Додади';
+            }
+        }
+
+        list.addEventListener('click', e => {
+            const plus = e.target.closest('.gi-plus');
+            if (plus && !running) { openFields(plus); return; }
+            const add = e.target.closest('.gi-add-btn');
+            if (add && !running) addField(add);
         });
 
         // Додека креира – модалот не се затвора

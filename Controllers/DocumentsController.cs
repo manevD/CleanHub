@@ -1090,6 +1090,106 @@ namespace CleanHub.Controllers
             }
         }
 
+        /// <summary>Полињата (артиклите) на зградата – за копчето „+“ во модалот за збирна.</summary>
+        [HttpGet]
+        public async Task<IActionResult> GroupBuildingProducts(int buildingId)
+        {
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == buildingId,
+                inc => inc.Include(x => x.BuildingProducts));
+
+            if (building == null)
+                return NotFound();
+
+            return Json(await BuildingFieldsJsonAsync(building));
+        }
+
+        /// <summary>
+        /// Додава ново поле кај зградата и го зачувува ТРАЈНО (BuildingProducts),
+        /// па влегува во секоја идна фактура за зградата (исто како од Објекти → Измени).
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AddGroupBuildingProduct(int buildingId, string articleNotes, float? tax, float? price, float? total)
+        {
+            if (string.IsNullOrWhiteSpace(articleNotes))
+                return BadRequest(new { error = "Внеси опис." });
+
+            if ((price ?? 0) <= 0 && (total ?? 0) <= 0)
+                return BadRequest(new { error = "Внеси цена или Вк.распл." });
+
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == buildingId,
+                inc => inc.Include(x => x.BuildingProducts));
+
+            if (building == null)
+                return NotFound(new { error = "Зградата не е пронајдена." });
+
+            // Зграда без свои артикли користи стандардните – прво копирај ги,
+            // инаку по додавањето би останало само новото поле.
+            if (building.BuildingProducts == null || !building.BuildingProducts.Any())
+            {
+                building.BuildingProducts ??= new List<BuildingProduct>();
+
+                foreach (var product in await _unitOfWork.Products.GetAllAsync())
+                {
+                    var copy = App.FullMapper.Map<BuildingProduct>(product);
+                    copy.Id = 0;
+                    copy.BuildingId = building.Id;
+
+                    if (copy.ArticleNotes != null &&
+                        copy.ArticleNotes.ToLower().Contains("резервен") &&
+                        building.ReserveFund != null)
+                    {
+                        copy.Price = building.ReserveFund.Value;
+                    }
+
+                    _unitOfWork.BuildingProducts.Add(copy);
+                    building.BuildingProducts.Add(copy);
+                }
+            }
+
+            float taxValue = tax ?? 0;
+            float priceValue = price ?? 0;
+
+            var newProduct = new BuildingProduct
+            {
+                BuildingId = building.Id,
+                ArticleNotes = articleNotes.Trim(),
+                UnitOfMeasurement = "бр.",
+                Quantity = 1,
+                Input = 0,
+                Output = 0,
+                Tax = taxValue,
+                Price = priceValue,
+                PriceWithTax = (float)Math.Round(priceValue + priceValue * taxValue / 100, 2),
+                Total = total.HasValue && total.Value > 0 ? total : 0
+            };
+
+            _unitOfWork.BuildingProducts.Add(newProduct);
+            building.BuildingProducts.Add(newProduct);
+
+            await _unitOfWork.SaveChangesAsync();
+
+            return Json(await BuildingFieldsJsonAsync(building));
+        }
+
+        private async Task<object> BuildingFieldsJsonAsync(Building building)
+        {
+            bool own = building.BuildingProducts != null && building.BuildingProducts.Any();
+
+            var products = own
+                ? building.BuildingProducts!.OrderBy(x => x.Id)
+                    .Select(x => new { notes = x.ArticleNotes, tax = x.Tax, price = x.Price, priceWithTax = x.PriceWithTax, total = x.Total })
+                    .ToList<object>()
+                : (await _unitOfWork.Products.GetAllAsync())
+                    .Select(x => App.FullMapper.Map<BuildingProductViewModel>(x))
+                    .Select(x => new { notes = x.ArticleNotes, tax = x.Tax, price = x.Price, priceWithTax = x.PriceWithTax, total = x.Total })
+                    .ToList<object>();
+
+            return new { own, products };
+        }
+
         /// <summary>
         /// PDF за веќе креираните фактури на една зграда од збирната (се отвора во нов таб).
         /// </summary>
