@@ -4,55 +4,89 @@
 
   Тек: /fastpay/ (надоместок + „СЕ СОГЛАСУВАМ“ – станарот кликнува сам) -> /fastpay2 (формата).
   fastpay2 не може да се отвори директно (враќа на почетна), затоа линкот води на /fastpay/,
-  а скриптата ги чува податоците во табот (sessionStorage) до fastpay2.
+  а скриптата ги чува податоците (sessionStorage + localStorage, 30 мин.) до fastpay2.
 
-  Каде се става: на ДВЕТЕ страни (fastpay и fastpay2) – најлесно еднаш во footer на целиот сајт
-  („PHP Code Snippets“ / „Insert Headers and Footers“), или „Raw HTML“ елемент на двете страни.
+  КАДЕ СЕ СТАВА: на ДВЕТЕ страни (fastpay и fastpay2) – најлесно ЕДНАШ во footer на целиот сајт
+  („PHP Code Snippets“ / „Insert Headers and Footers“ / WPCode), или „Raw HTML“ елемент на двете страни.
 
-  Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура),
-  па не треба да се знаат имињата во HTML-от. Ако формата се појавува дури по „СЕ СОГЛАСУВАМ“,
-  скриптата чека до 30 секунди да се појави.
+  ПРОВЕРКА: F12 -> Console. Скриптата пишува пораки што почнуваат со [FastPay].
 
-  Кога се пополнети сите 4 полиња (и е-маилот), скриптата сама кликнува „Next“
-  -> станарот директно го гледа чекорот „Pay Now“ (име, адреса, вкупно) и само кликнува „Pay“.
-  Ако е-маилот го нема во линкот, Next НЕ се кликнува – станарот го внесува е-маилот и продолжува сам.
+  Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура);
+  ако не се најдат по натпис, се пополнуваат првите 4 видливи текст-полиња по редослед.
+  Кога се пополнети (и има е-маил), скриптата сама кликнува „Next“.
 -->
 <script>
 (function () {
     var KEY = 'mhFastPay';
-    var params = new URLSearchParams(window.location.search);
-    var data = null;
+    var TTL = 30 * 60 * 1000; // 30 минути
+    function log(msg) { try { console.log('[FastPay] ' + msg); } catch (e) { } }
 
-    // 1) Линк со податоци (/fastpay/?faktura=...) -> запомни ги во табот
+    function save(d) {
+        var s = JSON.stringify(d);
+        try { sessionStorage.setItem(KEY, s); } catch (e) { }
+        try { localStorage.setItem(KEY, s); } catch (e) { } // ако „Next“ отвора нов таб
+    }
+    function load() {
+        var raw = null;
+        try { raw = sessionStorage.getItem(KEY); } catch (e) { }
+        if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) { } }
+        if (!raw) return null;
+        try {
+            var d = JSON.parse(raw);
+            if (!d || !d.faktura || (Date.now() - (d.t || 0)) > TTL) return null;
+            return d;
+        } catch (e) { return null; }
+    }
+    function clear() {
+        try { sessionStorage.removeItem(KEY); } catch (e) { }
+        try { localStorage.removeItem(KEY); } catch (e) { }
+    }
+
+    var params = new URLSearchParams(window.location.search);
+    var data;
+
     if (params.get('faktura')) {
         data = {
             email: params.get('email') || '',
             faktura: params.get('faktura') || '',
             godina: params.get('godina') || '',
-            iznos: params.get('iznos') || ''
+            iznos: params.get('iznos') || '',
+            t: Date.now()
         };
-        try { sessionStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { }
+        save(data);
+        log('Податоците од линкот се запаметени: фактура ' + data.faktura + '-' + data.godina + ', износ ' + data.iznos);
     } else {
-        // 2) fastpay2 (по „СЕ СОГЛАСУВАМ“) -> земи ги запаметените
-        try { data = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { data = null; }
+        data = load();
+        if (!data) { log('Нема запаметени податоци (отворете го линкот од фактурата).'); return; }
+        log('Запаметени податоци: фактура ' + data.faktura + '-' + data.godina);
     }
-    if (!data || !data.faktura) return;
 
-    var values = {
-        'Е-маил': data.email,
-        'Број на Фактура': data.faktura,
-        'Година на Фактура': data.godina,
-        'Износ на Фактура': data.iznos
-    };
+    // Латински букви што личат на кирилични (E/Е, a/а, o/о ...) се третираат исто
+    function norm(t) {
+        return (t || '').toLowerCase()
+            .replace(/e/g, 'е').replace(/a/g, 'а').replace(/o/g, 'о').replace(/k/g, 'к')
+            .replace(/m/g, 'м').replace(/p/g, 'р').replace(/c/g, 'с').replace(/x/g, 'х')
+            .replace(/[\s\-–:*]+/g, ' ').trim();
+    }
 
-    function norm(t) { return (t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    var fields = [
+        { label: 'маил', value: data.email },
+        { label: 'број на фактура', value: data.faktura },
+        { label: 'година на фактура', value: data.godina },
+        { label: 'износ', value: data.iznos }
+    ];
 
-    function inputAfter(labelEl) {
+    function visibleInputs() {
+        return Array.prototype.filter.call(
+            document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=search])'),
+            function (i) { return i.offsetParent !== null && !i.disabled && !i.readOnly; });
+    }
+
+    function inputAfter(labelEl, inputs) {
         if (labelEl.htmlFor) {
             var byFor = document.getElementById(labelEl.htmlFor);
             if (byFor) return byFor;
         }
-        var inputs = document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button])');
         for (var i = 0; i < inputs.length; i++) {
             if (labelEl.compareDocumentPosition(inputs[i]) & Node.DOCUMENT_POSITION_FOLLOWING) return inputs[i];
         }
@@ -64,58 +98,67 @@
         setter.call(input, value); // работи и со React/Vue форми
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
+        input.dispatchEvent(new Event('blur', { bubbles: true }));
     }
 
-    var done = {};
     function tryFill() {
-        var candidates = document.querySelectorAll('label, p, span, div, strong, b, h4, h5, h6');
-        Object.keys(values).forEach(function (label) {
-            if (done[label] || !values[label]) return;
-            for (var i = 0; i < candidates.length; i++) {
-                var el = candidates[i];
-                if (el.children.length > 1) continue;
-                if (norm(el.textContent).indexOf(norm(label)) !== 0) continue;
-                var input = inputAfter(el);
-                if (input) {
-                    setValue(input, values[label]);
-                    done[label] = true;
-                    break;
+        var inputs = visibleInputs();
+        if (inputs.length < 3) return false; // формата уште ја нема (страна со согласност)
+
+        var found = 0, used = [];
+        var texts = document.querySelectorAll('label, p, span, div, strong, b, h3, h4, h5, h6, td, th');
+
+        fields.forEach(function (f) {
+            if (!f.value) return;
+            for (var i = 0; i < texts.length; i++) {
+                var el = texts[i];
+                if (el.children.length > 2) continue;
+                var t = norm(el.textContent);
+                if (t.length > 40 || t.indexOf(norm(f.label)) === -1) continue;
+                var input = inputAfter(el, inputs);
+                if (input && used.indexOf(input) === -1) {
+                    setValue(input, f.value);
+                    used.push(input);
+                    found++;
+                    return;
                 }
             }
         });
-        return Object.keys(values).every(function (k) { return done[k] || !values[k]; });
+
+        // Резерва: ако натписите не се најдени – првите 4 видливи полиња по редослед
+        if (found < 2 && inputs.length >= 4) {
+            log('Натписите не се најдени – пополнување по редослед на полињата.');
+            var order = [data.email, data.faktura, data.godina, data.iznos];
+            for (var k = 0; k < 4; k++) if (order[k]) setValue(inputs[k], order[k]);
+            found = 4;
+        }
+
+        if (found > 0) log('Пополнети полиња: ' + found);
+        return found > 0;
     }
 
-    // Копчето „Next“ (или „Следно“ / „Продолжи“) – само видливо копче
     function findNext() {
         var buttons = document.querySelectorAll('button, input[type=submit], input[type=button], a');
         for (var i = 0; i < buttons.length; i++) {
             var b = buttons[i];
             var text = norm(b.value || b.textContent);
-            if ((text === 'next' || text === 'следно' || text === 'продолжи') && b.offsetParent !== null && !b.disabled) {
-                return b;
-            }
+            if ((text === norm('next') || text === 'следно' || text === 'продолжи') && b.offsetParent !== null && !b.disabled) return b;
         }
         return null;
-    }
-
-    var clicked = false;
-    function autoNext() {
-        if (clicked || !values['Е-маил']) return; // без е-маил станарот продолжува сам
-        var next = findNext();
-        if (!next) return;
-        clicked = true;
-        setTimeout(function () { next.click(); }, 400); // мала пауза полињата да се „прифатат“
     }
 
     var tries = 0;
     var timer = setInterval(function () {
         if (tryFill()) {
             clearInterval(timer);
-            try { sessionStorage.removeItem(KEY); } catch (e) { } // пополнето – не пополнувај повторно
-            autoNext();
-        } else if (++tries > 60) {
-            clearInterval(timer); // до 30 секунди
+            clear(); // пополнето – не пополнувај повторно
+            if (data.email) {
+                var next = findNext();
+                if (next) { log('Кликнувам Next.'); setTimeout(function () { next.click(); }, 500); }
+            }
+        } else if (++tries > 120) {
+            clearInterval(timer); // до 60 секунди
+            log('Формата не е најдена на оваа страна.');
         }
     }, 500);
 })();
