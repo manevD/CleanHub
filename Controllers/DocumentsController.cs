@@ -2050,10 +2050,8 @@ namespace CleanHub.Controllers
                             // CONVERT HTML -> PDF
                             // ====================================================
                             // generatePdf=false (збирна по група): само праќање, без PDF за печатење
-                            if (generatePdf && (!sendToMail || !isPayed))
+                            if (generatePdf && (!sendToMail && !isPayed))
                             {
-
-
                                 PdfDocument singleDoc = null;
 
                                 try
