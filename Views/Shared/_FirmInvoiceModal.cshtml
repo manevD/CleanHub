@@ -451,10 +451,24 @@
             setTimeout(() => URL.revokeObjectURL(url), 10000);
         }
 
+        // „Фирма - 12.2026.pdf“
+        function pdfName(name, date) {
+            const m = /^(\d{4})-(\d{2})/.exec(date || '');
+            const clean = String(name || 'Фактура').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+            return `${clean}${m ? ` - ${m[2]}.${m[1]}` : ''}.pdf`;
+        }
+
         function fileNameFrom(response, fallback) {
+            // Прво UTF-8 името (filename*) – обичното filename има „____“ наместо кирилица
             const d = response.headers.get('Content-Disposition') || '';
-            const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(d);
-            return m ? decodeURIComponent(m[1] || m[2]) : fallback;
+            const utf = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(d);
+            if (utf) {
+                try { return decodeURIComponent(utf[1].trim().replace(/^"|"$/g, '')); } catch (e) { /* продолжи */ }
+            }
+            const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(d);
+            const name = plain ? plain[1].trim() : '';
+            // ако името е само „_“ (изгубена кирилица) -> користи го нашето
+            return name && /[^_.\s\d-]/.test(name.replace(/\.pdf$/i, '')) ? name : fallback;
         }
 
         async function createFirm(firm, date, actionType, token) {
@@ -490,7 +504,7 @@
                 const docId = response.headers.get('X-Invoice-Ids');
 
                 if (response.ok && type.includes('pdf')) {
-                    saveBlob(await response.blob(), fileNameFrom(response, firm.querySelector('.fi-name').textContent + '.pdf'));
+                    saveBlob(await response.blob(), fileNameFrom(response, pdfName(firm.querySelector('.fi-name').firstChild?.textContent, date)));
                     const number = response.headers.get('X-Invoice-Number');
                     const sent = response.headers.get('X-Invoice-Sent') === '1';
                     setStatus(firm, `✓ Фактура бр. ${number}${sent ? ' – пратена' : ''} – PDF е преземен`, 'is-ok', docId);

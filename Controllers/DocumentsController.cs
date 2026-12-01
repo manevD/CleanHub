@@ -968,6 +968,15 @@ namespace CleanHub.Controllers
         // Ставките се од последната фактура на фирмата (Books од последниот Document).
         // =====================================================================
 
+        /// <summary>Убаво име за PDF: „Име - 12.2026.pdf“ (без забранети знаци).</summary>
+        private static string PdfFileName(string? name, DateOnly? date)
+        {
+            var clean = System.Text.RegularExpressions.Regex.Replace(name ?? "Фактура", @"[\\/:*?""<>|]+", " ");
+            clean = System.Text.RegularExpressions.Regex.Replace(clean, @"\s+", " ").Trim();
+            if (string.IsNullOrEmpty(clean)) clean = "Фактура";
+            return date.HasValue ? $"{clean} - {date.Value:MM.yyyy}.pdf" : $"{clean}.pdf";
+        }
+
         private static bool IsGrossPriceRow(string? notes)
         {
             var n = notes?.ToLowerInvariant() ?? "";
@@ -1210,7 +1219,7 @@ namespace CleanHub.Controllers
 
                 if (pdf is FileContentResult file)
                 {
-                    file.FileDownloadName = $"{customer.CustomerInfo}_{date.Month:00}_{date.Year}.pdf";
+                    file.FileDownloadName = PdfFileName(customer.CustomerInfo, date);
                     Response.Headers["X-Invoice-Number"] = docEntity.Number?.ToString() ?? "";
                     return file;
                 }
@@ -1243,7 +1252,7 @@ namespace CleanHub.Controllers
 
             if (result is FileContentResult file)
             {
-                var name = $"{document.Customer.CustomerInfo}_{document.Date?.Month:00}_{document.Date?.Year}.pdf";
+                var name = PdfFileName(document.Customer.CustomerInfo, document.Date);
                 file.FileDownloadName = null;
                 Response.Headers["Content-Disposition"] =
                     $"inline; filename=\"invoice.pdf\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
@@ -1403,6 +1412,7 @@ namespace CleanHub.Controllers
 
                 if (pdf is FileContentResult file)
                 {
+                    file.FileDownloadName = PdfFileName(building.Name, date);
                     Response.Headers["X-Invoices-Created"] = created.Documents.Count.ToString();
                     Response.Headers["X-Invoices-Printed"] = documentsForPdf.Count.ToString();
                     if (!string.IsNullOrEmpty(note))
@@ -1491,7 +1501,7 @@ namespace CleanHub.Controllers
             // Да се отвори во прелистувачот (inline), не само да се симне
             if (result is FileContentResult file && !string.IsNullOrEmpty(file.FileDownloadName))
             {
-                var name = file.FileDownloadName;
+                var name = PdfFileName(building.Name, documents.First().Date);
                 file.FileDownloadName = null;
                 Response.Headers["Content-Disposition"] =
                     $"inline; filename=\"invoices.pdf\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
