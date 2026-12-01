@@ -105,30 +105,37 @@ namespace CleanHub.Controllers
             return Ok(new { success = true });
         }
 
+        /// <summary>Брзо плаќање: неплатените фактури на партнер (сè освен „Платено“).</summary>
         [HttpGet]
         public async Task<IActionResult> GetUnpaidInvoices(int customerId)
         {
-            var unpaidInvoices = await _unitOfWork.Documents.Query()
-                .Where(x => x.CustomerId == customerId && x.PaymentStatus == PaymentStatus.Неплатено)
-                .Select(x => new
-                {
-                    id = x.Id,
-                    documentText = x.ToDocument + " (" + x.TotalOutput + " МКД)",
-                })
-                .ToListAsync();
-
-            return Json(unpaidInvoices);
+            return Json(await InvoiceSearchResultsAsync(
+                _unitOfWork.Documents.Query().Where(x => x.CustomerId == customerId && x.PaymentStatus != PaymentStatus.Платено),
+                50));
         }
 
-        /// <summary>Брзо плаќање: пребарување фактура директно по број (Number).</summary>
+        /// <summary>
+        /// Брзо плаќање: пребарување фактура директно по број (Number).
+        /// unpaidOnly = true (Брзо плаќање): само неплатените; Онлајн уплати ги бара сите.
+        /// </summary>
         [HttpGet]
-        public async Task<IActionResult> FindInvoiceByNumber(int number)
+        public async Task<IActionResult> FindInvoiceByNumber(int number, bool unpaidOnly = false)
         {
-            var docs = await _unitOfWork.Documents.Query()
+            var query = _unitOfWork.Documents.Query().Where(x => x.Number == number);
+
+            if (unpaidOnly)
+                query = query.Where(x => x.PaymentStatus != PaymentStatus.Платено);
+
+            return Json(await InvoiceSearchResultsAsync(query, 10));
+        }
+
+        private async Task<IEnumerable<object>> InvoiceSearchResultsAsync(IQueryable<Document> query, int take)
+        {
+            var docs = await query
                 .AsNoTracking()
-                .Where(x => x.Number == number)
                 .OrderByDescending(x => x.Date)
-                .Take(10)
+                .ThenByDescending(x => x.Id)
+                .Take(take)
                 .Select(x => new
                 {
                     x.Id,
@@ -146,7 +153,7 @@ namespace CleanHub.Controllers
                 .ToListAsync();
 
             var mk = new System.Globalization.CultureInfo("mk-MK");
-            return Json(docs.Select(d => new
+            return docs.Select(d => (object)new
             {
                 id = d.Id,
                 number = d.Number,
@@ -155,12 +162,14 @@ namespace CleanHub.Controllers
                 building = d.Building,
                 period = d.ToDocument,
                 date = d.Date?.ToString("dd.MM.yyyy"),
+                month = d.Date?.Month,
+                year = d.Date?.Year,
                 total = ((double)(d.TotalOutput ?? 0)).ToString("N2", mk) + " МКД",
                 status = d.PaymentStatus.ToString(),
                 paid = d.PaymentStatus == PaymentStatus.Платено,
                 paymentDate = d.PaymentDate?.ToString("dd.MM.yyyy"),
                 paymentNumber = d.PaymentNumber
-            }));
+            }).ToList();
         }
 
         public async Task CreateAndSend(DocumentViewModel document)

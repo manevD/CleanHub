@@ -16,7 +16,7 @@
 
                     <!-- 0. Директно пребарување по број на фактура -->
                     <div class="form-group mb-2">
-                        <label for="globalInvoiceNumber" class="form-label">Број на фактура</label>
+                        <label for="globalInvoiceNumber" class="form-label">Број на неплатена фактура</label>
                         <div class="search-field">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
                             <input type="number" min="1" inputmode="numeric" id="globalInvoiceNumber" class="form-control"
@@ -40,13 +40,11 @@
                         <datalist id="globalCustomerOptions"></datalist>
                     </div>
 
-                    <!-- 2. Избери Неплатена Сметка -->
-                    <div class="form-group mb-3">
-                        <label for="globalInvoiceId" class="form-label">Избери Неплатена Сметка</label>
-                        <select id="globalInvoiceId" name="invoiceId" class="form-select" required disabled>
-                            <option value="">-- Прво избери станар --</option>
-                        </select>
-                    </div>
+                    <!-- Неплатените сметки на партнерот (избор со клик) -->
+                    <div id="globalCustomerInvoices" class="mb-3" hidden></div>
+
+                    <!-- Избраната (неплатена) сметка – се праќа кон бекендот -->
+                    <input type="hidden" id="globalInvoiceId" name="invoiceId" />
 
                     <div class="row">
                         <!-- Начин на плаќање -->
@@ -104,17 +102,40 @@
 
         if (!modalElement) return;
 
-        // 0. ПРЕБАРУВАЊЕ ПО БРОЈ НА ФАКТУРА
+        // 0. ПРЕБАРУВАЊЕ ПО БРОЈ НА ФАКТУРА (само неплатени)
+        const customerInvoicesBox = document.getElementById('globalCustomerInvoices');
+        const paymentNumberInput = document.getElementById('globalPaymentNumber');
+        const paymentDescriptionInput = document.getElementById('globalPaymentDescription');
+
+        const monthNames = {
+            'јануари': 1, 'февруари': 2, 'март': 3, 'април': 4, 'мај': 5, 'јуни': 6,
+            'јули': 7, 'август': 8, 'септември': 9, 'октомври': 10, 'ноември': 11, 'декември': 12
+        };
+
+        // „Октомври 2026“ -> „10/2026“ (резервно: од датумот на фактурата)
+        function periodShort(inv) {
+            const m = /([А-Яа-яЀ-ӿ]+)\s+(\d{4})/.exec(inv.period || '');
+            if (m && monthNames[m[1].toLowerCase()]) {
+                return String(monthNames[m[1].toLowerCase()]).padStart(2, '0') + '/' + m[2];
+            }
+            return inv.month && inv.year ? String(inv.month).padStart(2, '0') + '/' + inv.year : '';
+        }
+
         function selectInvoice(inv) {
             customerHiddenId.value = inv.customerId || "";
             customerInput.value = inv.customer || "";
-            invoiceSelect.innerHTML = "";
-            const opt = document.createElement('option');
-            opt.value = inv.id;
-            opt.textContent = '№ ' + inv.number + ' · ' + (inv.period || inv.date || '') + ' (' + inv.total + ')';
-            invoiceSelect.appendChild(opt);
-            invoiceSelect.disabled = false;
+            invoiceSelect.value = inv.id;
             selectedPaid = !!inv.paid;
+
+            // Број на уплата = број на фактурата; Опис = „за 10/2026 по каса прими“
+            if (paymentNumberInput) paymentNumberInput.value = inv.number ?? '';
+            const period = periodShort(inv);
+            if (paymentDescriptionInput) paymentDescriptionInput.value = period ? `за ${period} по каса прими` : 'по каса прими';
+
+            if (customerInvoicesBox) {
+                customerInvoicesBox.querySelectorAll('.pay-choice').forEach(b =>
+                    b.classList.toggle('is-selected', b.dataset.id === String(inv.id)));
+            }
 
             resultBox.innerHTML =
                 '<div class="pay-card ' + (inv.paid ? 'is-paid' : 'is-open') + '">' +
@@ -126,11 +147,16 @@
                         '<dt>Период</dt><dd>' + esc(inv.period || '-') + '</dd>' +
                         '<dt>Датум</dt><dd>' + esc(inv.date || '-') + '</dd>' +
                         '<dt>Износ</dt><dd class="pay-amount">' + esc(inv.total) + '</dd>' +
-                        (inv.paid ? '<dt>Платено</dt><dd>' + esc(inv.paymentDate || '') + (inv.paymentNumber ? ' · ' + esc(inv.paymentNumber) : '') + '</dd>' : '') +
                     '</dl>' +
-                    (inv.paid ? '<p class="pay-warn">Оваа фактура е веќе платена.</p>' : '') +
                 '</div>';
             resultBox.hidden = false;
+        }
+
+        function clearInvoice() {
+            invoiceSelect.value = '';
+            selectedPaid = false;
+            if (paymentNumberInput) paymentNumberInput.value = '';
+            if (paymentDescriptionInput) paymentDescriptionInput.value = '';
         }
 
         function findByNumber() {
@@ -139,11 +165,12 @@
             resultBox.hidden = false;
             resultBox.innerHTML = '<div class="pay-card"><span class="spinner"></span> Се бара фактура № ' + n + '…</div>';
 
-            fetch('/Documents/FindInvoiceByNumber?number=' + n)
+            clearInvoice();
+            fetch('/Documents/FindInvoiceByNumber?unpaidOnly=true&number=' + n)
                 .then(res => res.json())
                 .then(list => {
                     if (!list || list.length === 0) {
-                        resultBox.innerHTML = '<div class="pay-card is-missing">Нема фактура со број ' + n + '.</div>';
+                        resultBox.innerHTML = '<div class="pay-card is-missing">Нема неплатена фактура со број ' + n + '.</div>';
                         return;
                     }
                     if (list.length === 1) { selectInvoice(list[0]); return; }
@@ -155,7 +182,7 @@
                         const b = document.createElement('button');
                         b.type = 'button';
                         b.className = 'pay-choice';
-                        b.innerHTML = '<strong>' + esc(inv.customer || '-') + '</strong><span>' + esc(inv.period || inv.date || '') + ' · ' + esc(inv.total) + (inv.paid ? ' · платена' : '') + '</span>';
+                        b.innerHTML = '<strong>' + esc(inv.customer || '-') + '</strong><span>' + esc(inv.period || inv.date || '') + ' · ' + esc(inv.total) + '</span>';
                         b.addEventListener('click', () => selectInvoice(inv));
                         box.appendChild(b);
                     });
@@ -191,8 +218,8 @@
             if(customerHiddenId) customerHiddenId.value = "";
             if(customerDatalist) customerDatalist.innerHTML = "";
 
-            invoiceSelect.innerHTML = '<option value="">-- Прво избери станар --</option>';
-            invoiceSelect.disabled = true;
+            clearInvoice();
+            if (customerInvoicesBox) { customerInvoicesBox.hidden = true; customerInvoicesBox.innerHTML = ''; }
             numberInput.value = "";
             resultBox.hidden = true;
             resultBox.innerHTML = "";
@@ -230,8 +257,8 @@
 
                 // АКО КОРИСНИКОТ СЕШТЕ ПИШУВА: Се активира Live Search со Debounce (одложување од 300мс)
                 customerHiddenId.value = ""; // Се ресетира ID-то бидејќи уште се пишува
-                invoiceSelect.innerHTML = '<option value="">-- Прво избери станар --</option>';
-                invoiceSelect.disabled = true;
+                clearInvoice();
+                if (customerInvoicesBox) { customerInvoicesBox.hidden = true; customerInvoicesBox.innerHTML = ''; }
 
                 clearTimeout(debounceTimer);
 
@@ -265,33 +292,38 @@
             });
         }
 
-        // 3. ФУНКЦИЈА ЗА ВЧИТУВАЊЕ НЕПЛАТЕНИ СМЕТКИ
+        // 3. НЕПЛАТЕНИ СМЕТКИ НА ПАРТНЕРОТ (избор со клик; една -> автоматски)
         function loadUnpaidInvoices(customerId) {
-            invoiceSelect.innerHTML = '<option value="">-- Се вчитува... --</option>';
-            invoiceSelect.disabled = true;
+            clearInvoice();
+            resultBox.hidden = true;
+            customerInvoicesBox.hidden = false;
+            customerInvoicesBox.innerHTML = '<div class="pay-card"><span class="spinner"></span> Се вчитуваат неплатените сметки…</div>';
 
             fetch(`/Documents/GetUnpaidInvoices?customerId=${customerId}`)
                 .then(res => res.json())
-                .then(data => {
-                    if (!data || data.length === 0) {
-                        invoiceSelect.innerHTML = '<option value="">Нема неплатени сметки за овој станар</option>';
+                .then(list => {
+                    if (!list || list.length === 0) {
+                        customerInvoicesBox.innerHTML = '<div class="pay-card is-missing">Нема неплатени сметки за овој партнер.</div>';
                         return;
                     }
 
-                    selectedPaid = false;
-                    invoiceSelect.innerHTML = '<option value="">-- Избери сметка --</option>';
-                    invoiceSelect.disabled = false;
-
-                    data.forEach(inv => {
-                        let opt = document.createElement('option');
-                        opt.value = inv.id;
-                        opt.textContent = inv.documentText;
-                        invoiceSelect.appendChild(opt);
+                    customerInvoicesBox.innerHTML = '<div class="pay-card"><div class="pay-card-head"><strong>Неплатени сметки (' + list.length + ')</strong></div><div class="pay-choices"></div></div>';
+                    const box = customerInvoicesBox.querySelector('.pay-choices');
+                    list.forEach(inv => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'pay-choice';
+                        b.dataset.id = inv.id;
+                        b.innerHTML = '<strong>№ ' + esc(inv.number) + ' · ' + esc(inv.period || inv.date || '') + '</strong><span>' + esc(inv.total) + '</span>';
+                        b.addEventListener('click', () => selectInvoice(inv));
+                        box.appendChild(b);
                     });
+
+                    if (list.length === 1) selectInvoice(list[0]);
                 })
                 .catch(err => {
                     console.error("Грешка при вчитување фактури:", err);
-                    invoiceSelect.innerHTML = '<option value="">Грешка при вчитавање</option>';
+                    customerInvoicesBox.innerHTML = '<div class="pay-card is-missing">Грешка при вчитување на сметките.</div>';
                 });
         }
 
@@ -300,7 +332,7 @@
             e.preventDefault();
 
             if (!invoiceSelect.value) {
-                alert("Внесете број на фактура или изберете партнер и сметка.");
+                alert("Внесете број на неплатена фактура или изберете партнер и сметка.");
                 return;
             }
             if (selectedPaid && !confirm("Оваа фактура е веќе платена. Дали сигурно сакате повторно да ја зачувате?")) {

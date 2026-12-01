@@ -810,6 +810,7 @@ a.stat-card:hover { border-color: var(--brand); color: var(--text); }
 .pay-choices { display: grid; gap: 6px; }
 .pay-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); text-align: left; }
 .pay-choice:hover { border-color: var(--brand); background: var(--brand-50); }
+.pay-choice.is-selected { border-color: var(--brand); background: var(--brand-50); box-shadow: var(--ring); }
 .pay-choice span { font-size: .8rem; color: var(--text-2); }
 .pay-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0 10px; color: var(--text-3); font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .pay-divider::before, .pay-divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
