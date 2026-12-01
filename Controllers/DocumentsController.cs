@@ -977,7 +977,7 @@ namespace CleanHub.Controllers
         /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateGroupBuilding(int buildingId, DateOnly date, string actionType, string? electricity)
+        public async Task<IActionResult> CreateGroupBuilding(int buildingId, DateOnly date, string actionType, string? electricity, List<GroupExtraField>? extras)
         {
             bool send = actionType == "send";
 
@@ -1001,6 +1001,35 @@ namespace CleanHub.Controllers
                         note = "Нема ред „потрошена електрична енергија“ – струјата не е внесена. ";
                     else
                         electricityRow.Total = amount.Value;
+                }
+
+                // Нови полиња од „+“ – само за оваа фактура (како нов ред во Create, не се зачувуваат кај зградата)
+                foreach (var extra in extras ?? new List<GroupExtraField>())
+                {
+                    if (string.IsNullOrWhiteSpace(extra.Notes))
+                        continue;
+
+                    float extraPrice = ParseAmount(extra.Price) ?? 0;
+                    float extraTotal = ParseAmount(extra.Total) ?? 0;
+
+                    if (extraPrice <= 0 && extraTotal <= 0)
+                        continue;
+
+                    products.Products.Add(new BuildingProductViewModel
+                    {
+                        Id = 0,
+                        BuildingId = products.Building.Id,
+                        IsNew = true,
+                        ArticleNotes = extra.Notes.Trim(),
+                        UnitOfMeasurement = "бр.",
+                        Quantity = 1,
+                        Input = 0,
+                        Output = 0,
+                        Tax = ParseAmount(extra.Tax) ?? 0,
+                        Price = extraPrice,
+                        Total = extraTotal,
+                        PriceWithTax = 0
+                    });
                 }
 
                 // Исто како JS во Create ("init"): PriceWithTax / PriceWithTaxTotal по ред
@@ -1100,76 +1129,6 @@ namespace CleanHub.Controllers
 
             if (building == null)
                 return NotFound();
-
-            return Json(await BuildingFieldsJsonAsync(building));
-        }
-
-        /// <summary>
-        /// Додава ново поле кај зградата и го зачувува ТРАЈНО (BuildingProducts),
-        /// па влегува во секоја идна фактура за зградата (исто како од Објекти → Измени).
-        /// </summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AddGroupBuildingProduct(int buildingId, string articleNotes, float? tax, float? price, float? total)
-        {
-            if (string.IsNullOrWhiteSpace(articleNotes))
-                return BadRequest(new { error = "Внеси опис." });
-
-            if ((price ?? 0) <= 0 && (total ?? 0) <= 0)
-                return BadRequest(new { error = "Внеси цена или Вк.распл." });
-
-            var building = await _unitOfWork.Buildings.GetByIdAsync(
-                x => x.Id == buildingId,
-                inc => inc.Include(x => x.BuildingProducts).Include(x => x.Customers));
-
-            if (building == null)
-                return NotFound(new { error = "Зградата не е пронајдена." });
-
-            // Зграда без свои артикли користи стандардните – прво копирај ги,
-            // инаку по додавањето би останало само новото поле.
-            if (building.BuildingProducts == null || !building.BuildingProducts.Any())
-            {
-                building.BuildingProducts ??= new List<BuildingProduct>();
-
-                foreach (var product in await _unitOfWork.Products.GetAllAsync())
-                {
-                    var copy = App.FullMapper.Map<BuildingProduct>(product);
-                    copy.Id = 0;
-                    copy.BuildingId = building.Id;
-
-                    if (copy.ArticleNotes != null &&
-                        copy.ArticleNotes.ToLower().Contains("резервен") &&
-                        building.ReserveFund != null)
-                    {
-                        copy.Price = building.ReserveFund.Value;
-                    }
-
-                    _unitOfWork.BuildingProducts.Add(copy);
-                    building.BuildingProducts.Add(copy);
-                }
-            }
-
-            float taxValue = tax ?? 0;
-            float priceValue = price ?? 0;
-
-            var newProduct = new BuildingProduct
-            {
-                BuildingId = building.Id,
-                ArticleNotes = articleNotes.Trim(),
-                UnitOfMeasurement = "бр.",
-                Quantity = 1,
-                Input = 0,
-                Output = 0,
-                Tax = taxValue,
-                Price = priceValue,
-                PriceWithTax = (float)Math.Round(priceValue + priceValue * taxValue / 100, 2),
-                Total = total.HasValue && total.Value > 0 ? total : 0
-            };
-
-            _unitOfWork.BuildingProducts.Add(newProduct);
-            building.BuildingProducts.Add(newProduct);
-
-            await _unitOfWork.SaveChangesAsync();
 
             return Json(await BuildingFieldsJsonAsync(building));
         }

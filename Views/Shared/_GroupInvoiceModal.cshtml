@@ -48,6 +48,12 @@
     #groupInvoiceModal .gi-fields-list li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--border); }
     #groupInvoiceModal .gi-fields-list li.is-new { color: var(--success); font-weight: 650; }
     #groupInvoiceModal .gi-fields-list .gi-fp { color: var(--text-2); white-space: nowrap; }
+    #groupInvoiceModal .gi-fields-list li.is-new small { font-weight: 500; color: var(--text-3); }
+    #groupInvoiceModal .gi-extra-del {
+        margin-left: 6px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+        background: transparent; color: var(--danger); font-size: 1rem; line-height: 1; cursor: pointer;
+    }
+    #groupInvoiceModal .gi-extra-del:hover { background: var(--surface-3, rgba(0,0,0,.06)); }
     #groupInvoiceModal .gi-add { display: grid; grid-template-columns: 1fr 64px 100px 100px auto; gap: 6px; align-items: end; }
     #groupInvoiceModal .gi-add label { display: block; font-size: .7rem; font-weight: 650; color: var(--text-2); margin-bottom: 2px; }
     #groupInvoiceModal .gi-add .gi-calc { font-size: .72rem; color: var(--text-3); grid-column: 1 / -1; }
@@ -198,6 +204,7 @@
 
         async function loadGroup(group) {
             groupInput.value = group;
+            extrasByBuilding.clear(); // нови полиња важат само за тековната збирна
             cubes.forEach(c => {
                 const active = c.dataset.group === String(group);
                 c.classList.toggle('is-active', active);
@@ -320,6 +327,14 @@
             data.append('actionType', actionType);
             data.append('electricity', row.querySelector('.gi-amount')?.value || '');
 
+            // нови полиња – само за оваа фактура
+            (extrasByBuilding.get(check.dataset.id) || []).forEach((x, i) => {
+                data.append(`extras[${i}].Notes`, x.notes);
+                data.append(`extras[${i}].Tax`, x.tax);
+                data.append(`extras[${i}].Price`, x.price);
+                data.append(`extras[${i}].Total`, x.total);
+            });
+
             setStatus(row, 'се креира…', 'is-busy');
 
             try {
@@ -386,26 +401,55 @@
             submitBtn.textContent = `Готово: ${ok} од ${checks.length}`;
         });
 
-        // ================= „+“ НОВО ПОЛЕ КАЈ ЗГРАДАТА (се зачувува трајно) =================
+        // ================= „+“ НОВО ПОЛЕ – САМО ЗА ОВАА ФАКТУРА =================
+        // Полињата стојат во модалот (по зграда) и се праќаат при „Креирај“.
+        // НЕ се зачувуваат кај зградата (BuildingProducts).
         const fieldsUrl = '@Url.Action("GroupBuildingProducts", "Documents")';
-        const addFieldUrl = '@Url.Action("AddGroupBuildingProduct", "Documents")';
+        const extrasByBuilding = new Map();
 
         const num = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
         const money = v => (v ?? 0).toLocaleString('mk-MK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-        function renderFields(panel, data, newNotes) {
+        function extraPriceText(extra, count) {
+            const total = num(extra.total);
+            const price = num(extra.price);
+            const tax = num(extra.tax);
+            if (total > 0) {
+                const gross = count > 0 ? total / count : total;
+                return `Вк.распл. ${money(total)}${count > 0 ? ` → ${money(gross)} по станар` : ''}`;
+            }
+            return `${money(price + price * tax / 100)} ден.`;
+        }
+
+        function renderFields(panel, data) {
+            if (data) panel._data = data;
+            data = panel._data || { products: [] };
             panel.dataset.customers = data.customerCount || 0;
+            const buildingId = panel.dataset.id;
             const items = (data.products || []).map(p => {
                 const total = num(p.total);
                 const count = num(data.customerCount);
                 const price = total > 0
                     ? `Вк.распл. ${money(total)}${count > 0 ? ` → ${money(total / count)} по станар` : ''}`
                     : `${money(num(p.priceWithTax) || num(p.price))} ден.`;
-                const isNew = newNotes && p.notes === newNotes;
-                return `<li class="${isNew ? 'is-new' : ''}"><span>${esc(p.notes || '–')}${isNew ? ' ✓ зачувано' : ''}</span><span class="gi-fp">${num(p.tax)}% · ${price}</span></li>`;
+                return `<li><span>${esc(p.notes || '–')}</span><span class="gi-fp">${num(p.tax)}% · ${price}</span></li>`;
             }).join('');
 
-            panel.querySelector('.gi-fields-list').innerHTML = items || '<li><span class="text-muted">Нема полиња.</span></li>';
+            const count = num(data.customerCount);
+            const extras = (extrasByBuilding.get(buildingId) || []).map((x, i) => `
+                <li class="is-new">
+                    <span>${esc(x.notes)} <small>(само за оваа фактура)</small></span>
+                    <span class="gi-fp">${num(x.tax)}% · ${extraPriceText(x, count)}
+                        <button type="button" class="gi-extra-del" data-index="${i}" title="Отстрани" aria-label="Отстрани">×</button>
+                    </span>
+                </li>`).join('');
+
+            panel.querySelector('.gi-fields-list').innerHTML = (items + extras) || '<li><span class="text-muted">Нема полиња.</span></li>';
+
+            // ознака на копчето „+“ колку нови полиња има
+            const plus = panel.previousElementSibling?.querySelector('.gi-plus');
+            const n = (extrasByBuilding.get(buildingId) || []).length;
+            if (plus) plus.textContent = n > 0 ? `+${n}` : '+';
         }
 
         function calcHint(panel) {
@@ -448,6 +492,7 @@
                     <div class="gi-err"></div>
                 </div>`;
             panel.dataset.loaded = '1';
+            panel.dataset.id = button.dataset.id;
             panel.addEventListener('input', () => calcHint(panel));
 
             try {
@@ -460,50 +505,42 @@
             panel.querySelector('.gi-f-notes').focus();
         }
 
-        async function addField(button) {
+        function addField(button) {
             const panel = button.closest('.gi-fields');
             const err = panel.querySelector('.gi-err');
             const notes = panel.querySelector('.gi-f-notes').value.trim();
             const price = panel.querySelector('.gi-f-price').value.trim();
             const total = panel.querySelector('.gi-f-total').value.trim();
+            const tax = panel.querySelector('.gi-f-tax').value.trim();
             err.textContent = '';
 
             if (!notes) { err.textContent = 'Внеси опис.'; return; }
             if (num(price) <= 0 && num(total) <= 0) { err.textContent = 'Внеси цена без ДДВ или Вк.распл.'; return; }
 
-            const data = new FormData();
-            data.append('__RequestVerificationToken', form.querySelector('input[name="__RequestVerificationToken"]').value);
-            data.append('buildingId', button.dataset.id);
-            data.append('articleNotes', notes);
-            data.append('tax', panel.querySelector('.gi-f-tax').value);
-            data.append('price', price);
-            data.append('total', total);
+            const id = panel.dataset.id;
+            const extras = extrasByBuilding.get(id) || [];
+            extras.push({ notes, tax, price, total });
+            extrasByBuilding.set(id, extras);
 
-            button.disabled = true;
-            button.textContent = 'Се зачувува…';
-
-            try {
-                const response = await fetch(addFieldUrl, { method: 'POST', body: data });
-                const json = await response.json().catch(() => ({}));
-                if (!response.ok) throw new Error(json.error || `Грешка ${response.status}`);
-
-                renderFields(panel, json, notes);
-                panel.querySelectorAll('.gi-f-notes, .gi-f-price, .gi-f-total').forEach(i => i.value = '');
-                panel.querySelector('.gi-calc').textContent = '';
-                panel.querySelector('.gi-f-notes').focus();
-            } catch (e2) {
-                err.textContent = e2.message || 'Грешка при зачувување.';
-            } finally {
-                button.disabled = false;
-                button.textContent = 'Додади';
-            }
+            renderFields(panel);
+            panel.querySelectorAll('.gi-f-notes, .gi-f-price, .gi-f-total').forEach(i => i.value = '');
+            panel.querySelector('.gi-calc').textContent = '';
+            panel.querySelector('.gi-f-notes').focus();
         }
 
         list.addEventListener('click', e => {
             const plus = e.target.closest('.gi-plus');
             if (plus && !running) { openFields(plus); return; }
             const add = e.target.closest('.gi-add-btn');
-            if (add && !running) addField(add);
+            if (add && !running) { addField(add); return; }
+            const del = e.target.closest('.gi-extra-del');
+            if (del && !running) {
+                const panel = del.closest('.gi-fields');
+                const extras = extrasByBuilding.get(panel.dataset.id) || [];
+                extras.splice(Number(del.dataset.index), 1);
+                extrasByBuilding.set(panel.dataset.id, extras);
+                renderFields(panel);
+            }
         });
 
         // Додека креира – модалот не се затвора
