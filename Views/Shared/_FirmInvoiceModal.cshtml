@@ -1,0 +1,429 @@
+@*
+    Креирај збирна за фирми (Customers со ActivityId = 2).
+    Ставките се од последната фактура на секоја фирма (Books од последниот Document),
+    може да се менуваат/додаваат – важат САМО за фактурите што се креираат.
+    Се креира фирма по фирма (исто како „Поединечна за станар“), PDF посебно за секоја фирма.
+*@
+@{
+    var fNow = DateTime.UtcNow;
+    var fDefaultDate = new DateTime(fNow.Year, fNow.Month, 1).AddDays(-1).ToString("yyyy-MM-dd");
+}
+
+<style>
+    #firmInvoiceModal .fi-label { font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); margin-bottom: 8px; }
+    #firmInvoiceModal .fi-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 14px; }
+    #firmInvoiceModal .fi-top .fi-search { flex: 1 1 220px; }
+
+    #firmInvoiceModal .fi-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+    #firmInvoiceModal .fi-list-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .8rem; font-weight: 650; color: var(--text-2); position: sticky; top: -1px; z-index: 2; }
+    #firmInvoiceModal .fi-empty { padding: 26px 12px; text-align: center; color: var(--text-3); font-size: .9rem; }
+
+    #firmInvoiceModal .fi-firm { border-top: 1px solid var(--border); }
+    #firmInvoiceModal .fi-list-head + .fi-firm { border-top: 0; }
+    #firmInvoiceModal .fi-firm.is-off .fi-rows,
+    #firmInvoiceModal .fi-firm.is-off .fi-add-row { display: none; }
+    #firmInvoiceModal .fi-firm.is-off .fi-name { color: var(--text-3); }
+    #firmInvoiceModal .fi-head { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px 6px; }
+    #firmInvoiceModal .fi-name { font-weight: 650; }
+    #firmInvoiceModal .fi-meta { font-size: .75rem; color: var(--text-3); }
+    #firmInvoiceModal .fi-sum { font-weight: 700; white-space: nowrap; }
+    #firmInvoiceModal .fi-status { display: block; font-size: .75rem; font-weight: 550; }
+    #firmInvoiceModal .fi-status.is-busy { color: var(--text-3); }
+    #firmInvoiceModal .fi-status.is-ok { color: var(--success); }
+    #firmInvoiceModal .fi-status.is-warn { color: var(--warning); }
+    #firmInvoiceModal .fi-status.is-err { color: var(--danger); }
+    #firmInvoiceModal .fi-status a { font-weight: 650; margin-left: 6px; }
+
+    #firmInvoiceModal .fi-rows { padding: 0 12px 4px 46px; }
+    #firmInvoiceModal .fi-row { display: grid; grid-template-columns: 1fr 64px 64px 64px 104px 96px 26px; gap: 6px; align-items: center; margin-bottom: 5px; }
+    #firmInvoiceModal .fi-row.fi-cols { font-size: .7rem; font-weight: 650; color: var(--text-2); margin-bottom: 3px; }
+    #firmInvoiceModal .fi-row input { text-align: right; }
+    #firmInvoiceModal .fi-row input.fi-notes, #firmInvoiceModal .fi-row input.fi-unit { text-align: left; }
+    #firmInvoiceModal .fi-row .fi-gross { text-align: right; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+    #firmInvoiceModal .fi-del { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--danger); font-size: 1.05rem; line-height: 1; cursor: pointer; }
+    #firmInvoiceModal .fi-del:hover { background: rgba(0,0,0,.06); }
+    #firmInvoiceModal .fi-add-row { padding: 0 12px 10px 46px; }
+    #firmInvoiceModal .fi-add { border: 1px dashed var(--border-strong); background: transparent; color: var(--brand); font-size: .78rem; font-weight: 650; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+    #firmInvoiceModal .fi-add:hover { border-color: var(--brand); background: var(--brand-50); }
+    #firmInvoiceModal .fi-norows { font-size: .8rem; color: var(--text-3); margin-bottom: 6px; }
+
+    #firmInvoiceModal .fi-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #firmInvoiceModal .fi-action { position: relative; margin: 0; }
+    #firmInvoiceModal .fi-action input { position: absolute; opacity: 0; pointer-events: none; }
+    #firmInvoiceModal .fi-action span { display: block; padding: 10px 14px; border: 1.5px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; font-weight: 600; transition: all .15s var(--ease); }
+    #firmInvoiceModal .fi-action small { display: block; font-weight: 400; color: var(--text-3); margin-top: 2px; }
+    #firmInvoiceModal .fi-action input:checked + span { border-color: var(--brand); background: var(--brand-50); box-shadow: var(--ring); }
+    #firmInvoiceModal .fi-action input:focus-visible + span { outline: 2px solid var(--brand); }
+    #firmInvoiceModal.is-running .fi-action span { pointer-events: none; opacity: .6; }
+
+    @@media (max-width: 767px) {
+        #firmInvoiceModal .fi-rows, #firmInvoiceModal .fi-add-row { padding-left: 12px; }
+        #firmInvoiceModal .fi-row { grid-template-columns: 1fr 1fr 1fr; }
+        #firmInvoiceModal .fi-row.fi-cols { display: none; }
+        #firmInvoiceModal .fi-row input.fi-notes { grid-column: 1 / -1; }
+    }
+</style>
+
+<div class="modal fade" id="firmInvoiceModal" tabindex="-1" aria-labelledby="firmInvoiceModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <form id="firmInvoiceForm" method="post" asp-action="CreateFirmInvoice" asp-controller="Documents">
+                @Html.AntiForgeryToken()
+
+                <div class="modal-header">
+                    <h5 class="modal-title" id="firmInvoiceModalLabel">Креирај збирна за фирми</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Затвори"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="fi-top">
+                        <div>
+                            <div class="fi-label">Датум на фактура</div>
+                            <input type="date" id="fiDate" class="form-control form-control-sm" value="@fDefaultDate" required />
+                        </div>
+                        <div class="fi-search">
+                            <div class="fi-label">Пребарај фирма</div>
+                            <input type="search" id="fiSearch" class="form-control form-control-sm" placeholder="Име на фирма или објект…" autocomplete="off" />
+                        </div>
+                    </div>
+
+                    <div class="fi-list" id="fiList">
+                        <div class="fi-empty">Се вчитуваат фирмите…</div>
+                    </div>
+
+                    <div class="mt-3">
+                        <div class="fi-label">Што да се направи</div>
+                        <div class="fi-actions">
+                            <label class="fi-action">
+                                <input type="radio" name="fiAction" value="print" checked />
+                                <span>Креирај, зачувај и принтај<small>PDF посебно за секоја фирма</small></span>
+                            </label>
+                            <label class="fi-action">
+                                <input type="radio" name="fiAction" value="send" />
+                                <span>Креирај, зачувај и прати<small>Е-пошта + PDF; платените од претплата не се праќаат ни печатат</small></span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Откажи</button>
+                    <button type="submit" class="btn btn-primary btn-sm" id="fiSubmit" disabled>Креирај</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const modalEl = document.getElementById('firmInvoiceModal');
+        if (!modalEl) return;
+
+        const form = document.getElementById('firmInvoiceForm');
+        const list = document.getElementById('fiList');
+        const submitBtn = document.getElementById('fiSubmit');
+        const search = document.getElementById('fiSearch');
+        const firmsUrl = '@Url.Action("FirmsForInvoice", "Documents")';
+        const printUrl = '@Url.Action("PrintFirmInvoice", "Documents")';
+        let running = false;
+        let loaded = false;
+
+        const num = v => parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.')) || 0;
+        const money = v => (v ?? 0).toLocaleString('mk-MK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const fmt = v => (Math.round((v ?? 0) * 100) / 100).toString().replace('.', ',');
+
+        function esc(text) {
+            const d = document.createElement('div');
+            d.textContent = text ?? '';
+            return d.innerHTML.replace(/"/g, '&quot;');
+        }
+
+        // струја / лифт / гаража: ДДВ секогаш 18% (исто како серверот)
+        function isGross(notes) {
+            const n = (notes || '').toLowerCase();
+            return n.includes('потрошена електрична енергија') || n.includes('одржување на лифт') || n.includes('гаража');
+        }
+
+        // Менито „Креирај збирна за фирми“ го отвора модалот
+        document.querySelectorAll('[data-firm-invoice]').forEach(link => {
+            link.addEventListener('click', e => {
+                e.preventDefault();
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            });
+        });
+
+        modalEl.addEventListener('show.bs.modal', () => {
+            if (!loaded && !running) loadFirms();
+        });
+
+        function rowHtml(r) {
+            return `
+                <div class="fi-row">
+                    <input type="text" class="form-control form-control-sm fi-notes" value="${esc(r.notes)}" placeholder="Опис" aria-label="Опис">
+                    <input type="text" class="form-control form-control-sm fi-unit" value="${esc(r.unit || 'бр.')}" aria-label="Ед.М">
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm fi-qty" value="${fmt(r.quantity ?? 1)}" aria-label="Кол.">
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm fi-tax" value="${fmt(r.tax ?? 18)}" aria-label="Данок">
+                    <input type="text" inputmode="decimal" class="form-control form-control-sm fi-price" value="${r.price ? fmt(r.price) : ''}" placeholder="0,00" aria-label="Цена без ДДВ">
+                    <span class="fi-gross"></span>
+                    <button type="button" class="fi-del" title="Отстрани ставка" aria-label="Отстрани ставка">×</button>
+                </div>`;
+        }
+
+        function firmHtml(f) {
+            const checked = f.rows.length > 0 && f.hasBuilding;
+            const meta = [
+                f.building ? esc(f.building) : '<span class="text-danger">нема објект</span>',
+                f.lastNumber ? `последна фактура бр. ${f.lastNumber} од ${f.lastDate}` : 'нема претходна фактура'
+            ].join(' · ');
+
+            return `
+                <div class="fi-firm ${checked ? '' : 'is-off'}" data-id="${f.id}" data-search="${esc(((f.name || '') + ' ' + (f.building || '')).toLowerCase())}">
+                    <div class="fi-head">
+                        <input type="checkbox" class="form-check-input m-0 fi-check" ${checked ? 'checked' : ''} ${f.hasBuilding ? '' : 'disabled'} aria-label="${esc(f.name)}">
+                        <div>
+                            <div class="fi-name">${esc(f.name)}</div>
+                            <div class="fi-meta">${meta}</div>
+                            <span class="fi-status"></span>
+                        </div>
+                        <div class="fi-sum"></div>
+                    </div>
+                    <div class="fi-rows">
+                        <div class="fi-row fi-cols">
+                            <span>Опис</span><span>Ед.М</span><span class="text-end">Кол.</span><span class="text-end">Данок</span>
+                            <span class="text-end">Цена без ДДВ</span><span class="text-end">Цена</span><span></span>
+                        </div>
+                        ${f.rows.length ? f.rows.map(rowHtml).join('') : '<div class="fi-norows">Нема ставки од претходна фактура – додади ново поле.</div>'}
+                    </div>
+                    <div class="fi-add-row">
+                        <button type="button" class="fi-add">+ ново поле</button>
+                    </div>
+                </div>`;
+        }
+
+        // Цена (со ДДВ) по ред и вкупно по фирма – исто како „Поединечна за станар“
+        function recalc(firm) {
+            let sum = 0;
+            firm.querySelectorAll('.fi-row:not(.fi-cols)').forEach(row => {
+                const notes = row.querySelector('.fi-notes').value;
+                const price = num(row.querySelector('.fi-price').value);
+                const tax = isGross(notes) ? 18 : num(row.querySelector('.fi-tax').value);
+                const gross = price + price * tax / 100;
+                row.querySelector('.fi-gross').textContent = price > 0 ? money(gross) : '–';
+                if (price > 0 && notes.trim()) sum += gross;
+            });
+            firm.querySelector('.fi-sum').textContent = sum > 0 ? `${money(sum)} ден.` : '';
+        }
+
+        function updateSubmit() {
+            if (running) return;
+            const count = list.querySelectorAll('.fi-check:checked').length;
+            submitBtn.disabled = count === 0;
+            submitBtn.textContent = count > 0 ? `Креирај (${count})` : 'Креирај';
+
+            const all = list.querySelector('#fiAll');
+            const checks = list.querySelectorAll('.fi-check:not(:disabled)');
+            if (all) {
+                all.checked = count > 0 && count === checks.length;
+                all.indeterminate = count > 0 && count < checks.length;
+            }
+        }
+
+        async function loadFirms() {
+            list.innerHTML = '<div class="fi-empty">Се вчитуваат фирмите…</div>';
+            try {
+                const response = await fetch(firmsUrl, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+                const firms = await response.json();
+
+                if (!firms.length) {
+                    list.innerHTML = '<div class="fi-empty">Нема фирми (дејност со ActivityId = 2).</div>';
+                    return;
+                }
+
+                list.innerHTML = `
+                    <div class="fi-list-head">
+                        <input type="checkbox" class="form-check-input m-0" id="fiAll" aria-label="Сите">
+                        <span>Фирми (${firms.length})</span>
+                    </div>` + firms.map(firmHtml).join('');
+
+                list.querySelectorAll('.fi-firm').forEach(recalc);
+                loaded = true;
+                updateSubmit();
+            } catch (err) {
+                list.innerHTML = '<div class="fi-empty">Грешка при вчитување на фирмите. Затвори и отвори повторно.</div>';
+            }
+        }
+
+        // Пребарување
+        search.addEventListener('input', () => {
+            const q = search.value.trim().toLowerCase();
+            list.querySelectorAll('.fi-firm').forEach(f => {
+                f.hidden = q && !f.dataset.search.includes(q);
+            });
+        });
+
+        list.addEventListener('change', e => {
+            if (e.target.id === 'fiAll') {
+                list.querySelectorAll('.fi-check:not(:disabled)').forEach(ch => {
+                    if (ch.closest('.fi-firm').hidden) return;
+                    ch.checked = e.target.checked;
+                    ch.closest('.fi-firm').classList.toggle('is-off', !ch.checked);
+                });
+            } else if (e.target.classList.contains('fi-check')) {
+                e.target.closest('.fi-firm').classList.toggle('is-off', !e.target.checked);
+            }
+            updateSubmit();
+        });
+
+        list.addEventListener('input', e => {
+            const firm = e.target.closest('.fi-firm');
+            if (firm && e.target.closest('.fi-row')) recalc(firm);
+        });
+
+        list.addEventListener('click', e => {
+            if (running) return;
+            const firm = e.target.closest('.fi-firm');
+            if (!firm) return;
+
+            if (e.target.closest('.fi-add')) {
+                const rows = firm.querySelector('.fi-rows');
+                rows.querySelector('.fi-norows')?.remove();
+                rows.insertAdjacentHTML('beforeend', rowHtml({ notes: '', unit: 'бр.', quantity: 1, tax: 18, price: 0 }));
+                rows.lastElementChild.querySelector('.fi-notes').focus();
+                recalc(firm);
+            } else if (e.target.closest('.fi-del')) {
+                e.target.closest('.fi-row').remove();
+                recalc(firm);
+            }
+        });
+
+        // Enter во полињата не ја праќа формата
+        list.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && e.target.matches('input[type="text"]')) e.preventDefault();
+        });
+
+        // ================= КРЕИРАЊЕ: фирма по фирма =================
+        function setStatus(firm, text, cls, docId) {
+            const el = firm.querySelector('.fi-status');
+            el.textContent = text;
+            el.className = 'fi-status ' + (cls || '');
+            if (docId) {
+                const link = document.createElement('a');
+                link.href = `${printUrl}?id=${encodeURIComponent(docId)}`;
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.textContent = 'Отвори PDF ↗';
+                el.appendChild(link);
+            }
+        }
+
+        function saveBlob(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
+        function fileNameFrom(response, fallback) {
+            const d = response.headers.get('Content-Disposition') || '';
+            const m = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(d);
+            return m ? decodeURIComponent(m[1] || m[2]) : fallback;
+        }
+
+        async function createFirm(firm, date, actionType, token) {
+            const data = new FormData();
+            data.append('__RequestVerificationToken', token);
+            data.append('customerId', firm.dataset.id);
+            data.append('date', date);
+            data.append('actionType', actionType);
+
+            let i = 0;
+            firm.querySelectorAll('.fi-row:not(.fi-cols)').forEach(row => {
+                const notes = row.querySelector('.fi-notes').value.trim();
+                const price = row.querySelector('.fi-price').value.trim();
+                if (!notes || num(price) <= 0) return;
+                data.append(`rows[${i}].Notes`, notes);
+                data.append(`rows[${i}].Unit`, row.querySelector('.fi-unit').value.trim());
+                data.append(`rows[${i}].Quantity`, row.querySelector('.fi-qty').value.trim());
+                data.append(`rows[${i}].Tax`, row.querySelector('.fi-tax').value.trim());
+                data.append(`rows[${i}].Price`, price);
+                i++;
+            });
+
+            if (i === 0) {
+                setStatus(firm, 'Нема ставки со цена – прескокнато.', 'is-warn');
+                return false;
+            }
+
+            setStatus(firm, 'се креира…', 'is-busy');
+
+            try {
+                const response = await fetch(form.action, { method: 'POST', body: data });
+                const type = response.headers.get('Content-Type') || '';
+                const docId = response.headers.get('X-Invoice-Ids');
+
+                if (response.ok && type.includes('pdf')) {
+                    saveBlob(await response.blob(), fileNameFrom(response, firm.querySelector('.fi-name').textContent + '.pdf'));
+                    const number = response.headers.get('X-Invoice-Number');
+                    const sent = response.headers.get('X-Invoice-Sent') === '1';
+                    setStatus(firm, `✓ Фактура бр. ${number}${sent ? ' – пратена' : ''} – PDF е преземен`, 'is-ok', docId);
+                    return true;
+                }
+
+                if (type.includes('json')) {
+                    const json = await response.json();
+                    setStatus(firm, json.message || 'Грешка', json.ok ? 'is-ok' : 'is-err', json.ids);
+                    return !!json.ok;
+                }
+
+                setStatus(firm, `Грешка (${response.status}) – провери во Сметки дали фактурата е креирана.`, 'is-err');
+                return false;
+            } catch (err) {
+                setStatus(firm, 'Грешка при врска со серверот.', 'is-err');
+                return false;
+            }
+        }
+
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+            if (running) return;
+
+            const firms = [...list.querySelectorAll('.fi-check:checked')].map(ch => ch.closest('.fi-firm'));
+            const send = form.querySelector('input[name="fiAction"]:checked')?.value === 'send';
+            const question = send
+                ? `Да се креираат и ПРАТАТ фактури за ${firms.length} фирми?`
+                : `Да се креираат фактури и PDF за ${firms.length} фирми?`;
+
+            if (!firms.length || !window.confirm(question)) return;
+
+            const date = document.getElementById('fiDate').value;
+            const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            running = true;
+            modalEl.classList.add('is-running');
+            submitBtn.disabled = true;
+            list.querySelectorAll('input, button').forEach(el => el.disabled = true);
+
+            let ok = 0;
+            for (let i = 0; i < firms.length; i++) {
+                submitBtn.textContent = `Фирма ${i + 1} од ${firms.length}…`;
+                firms[i].scrollIntoView({ block: 'nearest' });
+                if (await createFirm(firms[i], date, send ? 'send' : 'print', token)) ok++;
+            }
+
+            running = false;
+            modalEl.classList.remove('is-running');
+            submitBtn.textContent = `Готово: ${ok} од ${firms.length}`;
+            loaded = false; // следното отворање повторно ги вчитува последните фактури
+        });
+
+        modalEl.addEventListener('hide.bs.modal', e => {
+            if (running) e.preventDefault();
+        });
+    })();
+</script>

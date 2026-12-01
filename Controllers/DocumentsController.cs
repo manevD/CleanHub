@@ -666,6 +666,19 @@ namespace CleanHub.Controllers
         [Route("креирајФактураЗаСтанар")]
         public async Task<IActionResult> CreateForCustomer(DocumentViewModel documentViewModel, string actionType)
         {
+            var (docEntity, building) = await CreateInvoiceForCustomerAsync(documentViewModel);
+
+            HttpContext.Session.Remove("Documents");
+            bool send = actionType == "send";
+            return await PrintDocuments(new List<Document> { docEntity }, building, send);
+        }
+
+        /// <summary>
+        /// Креира фактура за еден станар/фирма – логиката од „Поединечна за станар“ (CreateForCustomer POST).
+        /// Се користи и од „Креирај збирна за фирми“.
+        /// </summary>
+        private async Task<(Document DocEntity, Building Building)> CreateInvoiceForCustomerAsync(DocumentViewModel documentViewModel)
+        {
             var customer = await _unitOfWork.Customers.GetByIdAsync(x => x.Id == documentViewModel.CustomerId);
 
             documentViewModel.BuildingId = customer.BuildingId;
@@ -754,9 +767,7 @@ namespace CleanHub.Controllers
                 _context.SaveChanges();
             }
 
-            HttpContext.Session.Remove("Documents");
-            bool send = actionType == "send";
-            return await PrintDocuments(new List<Document> { docEntity }, building, send);
+            return (docEntity, building);
         }
 
         [HttpGet]
@@ -949,6 +960,253 @@ namespace CleanHub.Controllers
             await _unitOfWork.SaveChangesAsync();
 
             return (building, documentsToInsert, activeCustomerIds, false);
+        }
+
+        // =====================================================================
+        // КРЕИРАЈ ЗБИРНА ЗА ФИРМИ (Customers со ActivityId = 2)
+        // Ставките се од последната фактура на фирмата (Books од последниот Document).
+        // =====================================================================
+
+        private static bool IsGrossPriceRow(string? notes)
+        {
+            var n = notes?.ToLowerInvariant() ?? "";
+            return n.Contains("потрошена електрична енергија")
+                || n.Contains("одржување на лифт")
+                || n.Contains("гаража");
+        }
+
+        private static string StripMonthSuffix(string? notes) =>
+            System.Text.RegularExpressions.Regex.Replace(notes ?? "", @"\s\d{2}\.\d{4}$", "").Trim();
+
+        /// <summary>Фирмите (ActivityId = 2) со ставките од нивната последна фактура.</summary>
+        [HttpGet]
+        public async Task<IActionResult> FirmsForInvoice()
+        {
+            var firms = await _unitOfWork.Customers.Query()
+                .AsNoTracking()
+                .Where(c => c.ActivityId == 2 && c.Inactive != true)
+                .Select(c => new { c.Id, c.CustomerInfo, c.BuildingId, BuildingName = c.Building != null ? c.Building.Name : null })
+                .ToListAsync();
+
+            var firmIds = firms.Select(f => f.Id).ToList();
+
+            // Последниот документ по фирма
+            var firmDocs = await _unitOfWork.Documents.Query()
+                .AsNoTracking()
+                .Where(d => d.CustomerId.HasValue && firmIds.Contains(d.CustomerId.Value))
+                .Select(d => new { d.Id, CustomerId = d.CustomerId!.Value, d.Date })
+                .ToListAsync();
+
+            var lastDocIds = firmDocs
+                .GroupBy(d => d.CustomerId)
+                .Select(g => g.OrderByDescending(d => d.Date).ThenByDescending(d => d.Id).First().Id)
+                .ToList();
+
+            var lastDocs = await _unitOfWork.Documents.Query()
+                .AsNoTracking()
+                .Include(d => d.Books)
+                .Where(d => lastDocIds.Contains(d.Id))
+                .ToListAsync();
+
+            var result = firms
+                .Select(f =>
+                {
+                    var doc = lastDocs.FirstOrDefault(d => d.CustomerId == f.Id);
+                    var rows = (doc?.Books ?? new List<Book>())
+                        .Where(b => !b.Hide && !string.IsNullOrWhiteSpace(b.ArticleNotes))
+                        .OrderBy(b => b.Id)
+                        .Select(b => new
+                        {
+                            notes = StripMonthSuffix(b.ArticleNotes),
+                            unit = string.IsNullOrWhiteSpace(b.UnitOfMeasurement) ? "бр." : b.UnitOfMeasurement,
+                            quantity = b.Quantity ?? 1,
+                            tax = b.Tax ?? 0,
+                            // Цена без ДДВ (за струја/лифт/гаража: бруто / 1,18 – исто што се гледа на фактурата)
+                            price = (float)Math.Round(b.Price ?? 0, 2)
+                        })
+                        .ToList();
+
+                    return new
+                    {
+                        id = f.Id,
+                        name = f.CustomerInfo,
+                        building = f.BuildingName,
+                        hasBuilding = f.BuildingId.HasValue,
+                        lastNumber = doc?.Number,
+                        lastDate = doc?.Date?.ToString("dd.MM.yyyy"),
+                        rows
+                    };
+                })
+                .OrderByDescending(x => x.rows.Count > 0)
+                .ThenBy(x => x.name)
+                .ToList();
+
+            return Json(result);
+        }
+
+        /// <summary>
+        /// Креира фактура за ЕДНА фирма (модалот ги вика една по една) – исто како „Поединечна за станар“.
+        /// print: PDF.  send: е-пошта (ако има) + PDF; платена од претплата -> ниту праќање ниту PDF.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateFirmInvoice(int customerId, DateOnly date, string actionType, List<FirmInvoiceRow>? rows)
+        {
+            bool send = actionType == "send";
+
+            try
+            {
+                var customer = await _unitOfWork.Customers.Query()
+                    .AsNoTracking()
+                    .Where(c => c.Id == customerId)
+                    .Select(c => new { c.Id, c.CustomerInfo, c.BuildingId })
+                    .FirstOrDefaultAsync();
+
+                if (customer == null)
+                    return Json(new { ok = false, message = "Фирмата не е пронајдена." });
+
+                if (!customer.BuildingId.HasValue)
+                    return Json(new { ok = false, message = "Фирмата нема објект (зграда) – фактурата не може да се креира." });
+
+                bool exists = await _unitOfWork.Documents.Query()
+                    .AnyAsync(d => d.CustomerId == customerId &&
+                                   d.Date.HasValue &&
+                                   d.Date.Value.Month == date.Month &&
+                                   d.Date.Value.Year == date.Year);
+
+                if (exists)
+                    return Json(new { ok = false, message = "За овој месец веќе постои фактура – прескокнато." });
+
+                var products = new List<BuildingProductViewModel>();
+
+                foreach (var row in rows ?? new List<FirmInvoiceRow>())
+                {
+                    if (string.IsNullOrWhiteSpace(row.Notes))
+                        continue;
+
+                    float price = ParseAmount(row.Price) ?? 0;
+                    float tax = ParseAmount(row.Tax) ?? 0;
+
+                    if (price <= 0)
+                        continue;
+
+                    // струја/лифт/гаража: во формата се внесува бруто цена (калкулаторот ја дели со 1,18)
+                    float formPrice = IsGrossPriceRow(row.Notes) ? price * 1.18f : price;
+
+                    // исто како JS во „Поединечна за станар“
+                    float priceWithTax = tax == 0 ? formPrice : formPrice + formPrice * tax / 100;
+
+                    products.Add(new BuildingProductViewModel
+                    {
+                        Id = 0,
+                        BuildingId = customer.BuildingId.Value,
+                        ArticleNotes = row.Notes.Trim(),
+                        UnitOfMeasurement = string.IsNullOrWhiteSpace(row.Unit) ? "бр." : row.Unit.Trim(),
+                        Quantity = ParseAmount(row.Quantity) ?? 1,
+                        Input = 0,
+                        Output = 0,
+                        Tax = tax,
+                        Price = formPrice,
+                        Total = 0,
+                        PriceWithTax = (float)Math.Round(priceWithTax, 2),
+                        PriceWithTaxTotal = (float)Math.Round(priceWithTax, 2)
+                    });
+                }
+
+                if (!products.Any())
+                    return Json(new { ok = false, message = "Нема ставки со цена – прескокнато." });
+
+                // „ММ.гггг“ на крајот од секоја ставка (како во Create)
+                AppendMonthToArticleNotes(products, date);
+
+                var documentViewModel = new DocumentViewModel
+                {
+                    CustomerId = customerId,
+                    BuildingId = customer.BuildingId,
+                    Date = date,
+                    Building = new BuildingViewModel
+                    {
+                        Id = customer.BuildingId.Value,
+                        BuildingProducts = products
+                    }
+                };
+
+                var (docEntity, building) = await CreateInvoiceForCustomerAsync(documentViewModel);
+                HttpContext.Session.Remove("Documents");
+
+                var docs = new List<Document> { docEntity };
+                Response.Headers["X-Invoice-Ids"] = docEntity.Id.ToString();
+
+                if (send)
+                {
+                    if (docEntity.PaymentStatus == PaymentStatus.Платено)
+                        return Json(new { ok = true, message = $"Фактура бр. {docEntity.Number} – платена од претплата, не е пратена ниту печатена." });
+
+                    var email = docEntity.Customer?.Email
+                        ?? (await _unitOfWork.Customers.GetByIdAsync(x => x.Id == customerId))?.Email;
+
+                    if (!string.IsNullOrWhiteSpace(email))
+                    {
+                        var mailResult = await ProcessPrintAndSend(docs, building, new List<Document>(), true, generatePdf: false);
+                        if (mailResult is ContentResult mailError)
+                        {
+                            return Json(new
+                            {
+                                ok = false,
+                                ids = docEntity.Id.ToString(),
+                                message = $"Фактура бр. {docEntity.Number} креирана, но грешка при праќање: " +
+                                          mailError.Content?.Split('\n').LastOrDefault(l => !string.IsNullOrWhiteSpace(l))
+                            });
+                        }
+                        Response.Headers["X-Invoice-Sent"] = "1";
+                    }
+                }
+
+                var pdf = await PrintDocuments(docs, building, false);
+
+                if (pdf is FileContentResult file)
+                {
+                    file.FileDownloadName = $"{customer.CustomerInfo}_{date.Month:00}_{date.Year}.pdf";
+                    Response.Headers["X-Invoice-Number"] = docEntity.Number?.ToString() ?? "";
+                    return file;
+                }
+
+                return Json(new { ok = false, ids = docEntity.Id.ToString(), message = $"Фактура бр. {docEntity.Number} креирана, но PDF не е направен." });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { ok = false, message = "Грешка: " + (ex.InnerException?.Message ?? ex.Message) });
+            }
+        }
+
+        /// <summary>PDF за веќе креирана фактура на фирма (се отвора во нов таб).</summary>
+        [HttpGet]
+        public async Task<IActionResult> PrintFirmInvoice(int id)
+        {
+            var document = await _unitOfWork.Documents.Query()
+                .Include(x => x.Books)
+                .Include(x => x.Customer)
+                .FirstOrDefaultAsync(x => x.Id == id);
+
+            if (document?.Customer?.BuildingId == null)
+                return Content("Нема фактура за печатење.", "text/plain; charset=utf-8");
+
+            var building = await _unitOfWork.Buildings.GetByIdAsync(
+                x => x.Id == document.Customer.BuildingId,
+                inc => inc.Include(x => x.Customers));
+
+            var result = await PrintDocuments(new List<Document> { document }, building!, false);
+
+            if (result is FileContentResult file)
+            {
+                var name = $"{document.Customer.CustomerInfo}_{document.Date?.Month:00}_{document.Date?.Year}.pdf";
+                file.FileDownloadName = null;
+                Response.Headers["Content-Disposition"] =
+                    $"inline; filename=\"invoice.pdf\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
+                return file;
+            }
+
+            return Content("PDF не може да се направи.", "text/plain; charset=utf-8");
         }
 
         // =====================================================================
