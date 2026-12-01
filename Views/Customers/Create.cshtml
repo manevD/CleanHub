@@ -108,7 +108,7 @@
                                                                name="Garage" value="true" @(Model.Garage == true ? "checked" : "") />
                                                     </div>
                                                 </div>
-                                                <div class="col-md-6">
+                                                <div class="col-md-6" id="everyMonthWrap" @(Model.ActivityId == 1 ? "" : "hidden")>
                                                     <div class="form-check">
                                                         <label>Секој месец (збирна за фирми)</label>
                                                         <input type="checkbox" class="form-check-input" id="EveryMonth"
@@ -240,4 +240,22 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+    <script>
+        // „Секој месец (збирна за фирми)“ – само кога дејноста е ActivityId = 1
+        document.addEventListener('DOMContentLoaded', function () {
+            const activity = document.getElementById('ActivityId');
+            const wrap = document.getElementById('everyMonthWrap');
+            const box = document.getElementById('EveryMonth');
+            if (!activity || !wrap || !box) return;
+
+            function toggleEveryMonth() {
+                const isFirm = activity.value === '1';
+                wrap.hidden = !isFirm;
+                if (!isFirm) box.checked = false;
+            }
+
+            activity.addEventListener('change', toggleEveryMonth);
+            toggleEveryMonth();
+        });
+    </script>
 }

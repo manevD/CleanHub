@@ -174,6 +174,7 @@ namespace CleanHub.Controllers
                 customerEntity.CustomerInfo = customerInfo;
                 customerEntity.Inactive = false;
                 customerEntity.ActiveDatum = customer.ActiveDatum;
+                customerEntity.EveryMonth = customer.ActivityId == 1 && customer.EveryMonth; // само за фирми (ActivityId = 1)
 
                 _unitOfWork.Customers.Add(customerEntity);
                 await _unitOfWork.SaveChangesAsync();
@@ -267,7 +268,8 @@ namespace CleanHub.Controllers
                 existingCustomer.Web = customer.Web;
                 existingCustomer.Inactive = customer.Inactive;
                 existingCustomer.Garage = customer.Garage;
-                existingCustomer.EveryMonth = customer.EveryMonth;
+                // „Секој месец“ важи само за фирми (ActivityId = 1)
+                existingCustomer.EveryMonth = customer.ActivityId == 1 && customer.EveryMonth;
                 existingCustomer.InactiveDatum = customer.InactiveDatum;
                 existingCustomer.ActiveDatum = customer.ActiveDatum;
                 existingCustomer.SubscriptionDate = customer.SubscriptionDate;
