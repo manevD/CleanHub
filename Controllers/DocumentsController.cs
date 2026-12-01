@@ -1032,6 +1032,10 @@ namespace CleanHub.Controllers
                     });
                 }
 
+                // Исто како Create при избор на датум: на крајот од секоја ставка „ММ.гггг“
+                // (пр. 31.12.2026 -> „Чистење на влез за 12.2026“)
+                AppendMonthToArticleNotes(products.Products, date);
+
                 // Исто како JS во Create ("init"): PriceWithTax / PriceWithTaxTotal по ред
                 PrepareProductsLikeCreateForm(products.Products, products.CustomerCount);
 
@@ -1269,7 +1273,24 @@ namespace CleanHub.Controllers
             }
         }
 
-        private static float? ParseAmount(string? value)
+        /// <summary>
+        /// Како JS-от во Create: стар „ММ.гггг“ на крајот се трга, се додава новиот.
+        /// </summary>
+        private static void AppendMonthToArticleNotes(List<BuildingProductViewModel> products, DateOnly date)
+        {
+            string monthYear = date.ToString("MM.yyyy", System.Globalization.CultureInfo.InvariantCulture);
+
+            foreach (var product in products)
+            {
+                if (string.IsNullOrWhiteSpace(product.ArticleNotes))
+                    continue;
+
+                var notes = System.Text.RegularExpressions.Regex.Replace(product.ArticleNotes, @"\s\d{2}\.\d{4}$", "");
+                product.ArticleNotes = notes.Trim() + " " + monthYear;
+            }
+        }
+
+                private static float? ParseAmount(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
                 return null;
