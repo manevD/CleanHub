@@ -1,9 +1,13 @@
 <!--
-  martihigiena.mk/fastpay2 – автоматско пополнување од линкот (QR-кодот на фактурата):
-    https://martihigiena.mk/fastpay2?faktura=15995&godina=2026&iznos=964&email=stanar@primer.mk
+  martihigiena.mk – автоматско пополнување на формата за плаќање од линкот (QR-кодот на фактурата):
+    https://martihigiena.mk/fastpay/?faktura=15995&godina=2026&iznos=964&email=stanar@primer.mk
 
-  Каде се става: на страната fastpay2 во WordPress, како „Raw HTML“ / „Custom HTML“ елемент
-  (WPBakery), или преку „PHP Code Snippets“ / „Insert Headers and Footers“ во footer.
+  Тек: /fastpay/ (надоместок + „СЕ СОГЛАСУВАМ“ – станарот кликнува сам) -> /fastpay2 (формата).
+  fastpay2 не може да се отвори директно (враќа на почетна), затоа линкот води на /fastpay/,
+  а скриптата ги чува податоците во табот (sessionStorage) до fastpay2.
+
+  Каде се става: на ДВЕТЕ страни (fastpay и fastpay2) – најлесно еднаш во footer на целиот сајт
+  („PHP Code Snippets“ / „Insert Headers and Footers“), или „Raw HTML“ елемент на двете страни.
 
   Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура),
   па не треба да се знаат имињата во HTML-от. Ако формата се појавува дури по „СЕ СОГЛАСУВАМ“,
@@ -15,14 +19,31 @@
 -->
 <script>
 (function () {
+    var KEY = 'mhFastPay';
     var params = new URLSearchParams(window.location.search);
+    var data = null;
+
+    // 1) Линк со податоци (/fastpay/?faktura=...) -> запомни ги во табот
+    if (params.get('faktura')) {
+        data = {
+            email: params.get('email') || '',
+            faktura: params.get('faktura') || '',
+            godina: params.get('godina') || '',
+            iznos: params.get('iznos') || ''
+        };
+        try { sessionStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { }
+    } else {
+        // 2) fastpay2 (по „СЕ СОГЛАСУВАМ“) -> земи ги запаметените
+        try { data = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { data = null; }
+    }
+    if (!data || !data.faktura) return;
+
     var values = {
-        'Е-маил': params.get('email'),
-        'Број на Фактура': params.get('faktura'),
-        'Година на Фактура': params.get('godina'),
-        'Износ на Фактура': params.get('iznos')
+        'Е-маил': data.email,
+        'Број на Фактура': data.faktura,
+        'Година на Фактура': data.godina,
+        'Износ на Фактура': data.iznos
     };
-    if (!values['Број на Фактура']) return;
 
     function norm(t) { return (t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
@@ -91,6 +112,7 @@
     var timer = setInterval(function () {
         if (tryFill()) {
             clearInterval(timer);
+            try { sessionStorage.removeItem(KEY); } catch (e) { } // пополнето – не пополнувај повторно
             autoNext();
         } else if (++tries > 60) {
             clearInterval(timer); // до 30 секунди
