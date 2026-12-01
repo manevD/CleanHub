@@ -1121,14 +1121,7 @@ namespace CleanHub.Controllers
                 if (!customer.BuildingId.HasValue)
                     return Json(new { ok = false, message = "Фирмата нема објект (зграда) – фактурата не може да се креира." });
 
-                bool exists = await _unitOfWork.Documents.Query()
-                    .AnyAsync(d => d.CustomerId == customerId &&
-                                   d.Date.HasValue &&
-                                   d.Date.Value.Month == date.Month &&
-                                   d.Date.Value.Year == date.Year);
-
-                if (exists)
-                    return Json(new { ok = false, message = "За овој месец веќе постои фактура – прескокнато." });
+                // Фирмите може да имаат повеќе фактури во ист месец – нема проверка за дупликати.
 
                 var products = new List<BuildingProductViewModel>();
 
