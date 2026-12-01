@@ -8,6 +8,10 @@
   Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура),
   па не треба да се знаат имињата во HTML-от. Ако формата се појавува дури по „СЕ СОГЛАСУВАМ“,
   скриптата чека до 30 секунди да се појави.
+
+  Кога се пополнети сите 4 полиња (и е-маилот), скриптата сама кликнува „Next“
+  -> станарот директно го гледа чекорот „Pay Now“ (име, адреса, вкупно) и само кликнува „Pay“.
+  Ако е-маилот го нема во линкот, Next НЕ се кликнува – станарот го внесува е-маилот и продолжува сам.
 -->
 <script>
 (function () {
@@ -61,9 +65,36 @@
         return Object.keys(values).every(function (k) { return done[k] || !values[k]; });
     }
 
+    // Копчето „Next“ (или „Следно“ / „Продолжи“) – само видливо копче
+    function findNext() {
+        var buttons = document.querySelectorAll('button, input[type=submit], input[type=button], a');
+        for (var i = 0; i < buttons.length; i++) {
+            var b = buttons[i];
+            var text = norm(b.value || b.textContent);
+            if ((text === 'next' || text === 'следно' || text === 'продолжи') && b.offsetParent !== null && !b.disabled) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    var clicked = false;
+    function autoNext() {
+        if (clicked || !values['Е-маил']) return; // без е-маил станарот продолжува сам
+        var next = findNext();
+        if (!next) return;
+        clicked = true;
+        setTimeout(function () { next.click(); }, 400); // мала пауза полињата да се „прифатат“
+    }
+
     var tries = 0;
     var timer = setInterval(function () {
-        if (tryFill() || ++tries > 60) clearInterval(timer); // до 30 секунди
+        if (tryFill()) {
+            clearInterval(timer);
+            autoNext();
+        } else if (++tries > 60) {
+            clearInterval(timer); // до 30 секунди
+        }
     }, 500);
 })();
 </script>
