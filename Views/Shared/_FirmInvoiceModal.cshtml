@@ -158,6 +158,27 @@
             return d.innerHTML.replace(/"/g, '&quot;');
         }
 
+        // ================= МЕСЕЦ НА КРАЈОТ ОД СЕКОЈА СТАВКА =================
+        // 31.12.2026 -> „… 12.2026“, 30.11.2026 -> „… 11.2026“ (исто како Create)
+        const dateInput = document.getElementById('fiDate');
+
+        function monthSuffix() {
+            const v = dateInput.value; // yyyy-mm-dd
+            return /^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v.slice(5, 7)}.${v.slice(0, 4)}` : '';
+        }
+
+        function applyMonth(input) {
+            const suffix = monthSuffix();
+            const base = input.value.replace(/\s\d{2}\.\d{4}$/, '').trim();
+            input.value = base && suffix ? `${base} ${suffix}` : base;
+        }
+
+        function applyMonthAll(root) {
+            (root || list).querySelectorAll('.fi-notes').forEach(applyMonth);
+        }
+
+        dateInput.addEventListener('change', () => applyMonthAll());
+
         // струја / лифт / гаража: ДДВ секогаш 18% (исто како серверот)
         function isGross(notes) {
             const n = (notes || '').toLowerCase();
@@ -265,6 +286,7 @@
                         Пребарај горе и додади фирма, или означи „Секој месец“ кај Станари → Измени.
                     </div>`;
 
+                applyMonthAll();
                 list.querySelectorAll('.fi-firm').forEach(recalc);
                 loaded = true;
                 updateSubmit();
@@ -346,6 +368,7 @@
                 const head = list.querySelector('.fi-list-head');
                 head.insertAdjacentHTML('afterend', firmHtml(firm));
                 const added = head.nextElementSibling;
+                applyMonthAll(added);
                 recalc(added);
                 document.getElementById('fiNone')?.setAttribute('hidden', '');
                 const count = document.getElementById('fiCount');
@@ -369,6 +392,10 @@
                 e.target.closest('.fi-firm').classList.toggle('is-off', !e.target.checked);
             }
             updateSubmit();
+        });
+
+        list.addEventListener('change', e => {
+            if (e.target.classList.contains('fi-notes')) applyMonth(e.target);
         });
 
         list.addEventListener('input', e => {
