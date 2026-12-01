@@ -1605,10 +1605,11 @@ namespace CleanHub.Controllers
                                     ? $"{request.Scheme}://{request.Host.Value}/"
                                     : null;
                             var isPayed = item.PaymentStatus == PaymentStatus.Платено;
+
                             // ====================================================
                             // CONVERT HTML -> PDF
                             // ====================================================
-                            if (!sendToMail || !isPayed)
+                            if (!sendToMail && !isPayed)
                             {
                                 PdfDocument singleDoc = null;
                                 try
