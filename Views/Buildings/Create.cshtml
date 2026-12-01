@@ -117,8 +117,9 @@
                         </div>
                     }
                 </div>
-                <div class="form-group d-flex justify-content-between mt-3">
+                <div class="form-group d-flex gap-2 mt-3">
                     <input type="submit" value="Зачувај" class="btn btn-primary"/>
+                    <button type="button" class="btn btn-outline-primary" id="addBuildingProduct">+ Ново поле</button>
                 </div>
             </form>
         </div>
@@ -130,110 +131,6 @@
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
 
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            function updatePriceWithTax(index) {
-                var priceInput = document.getElementById('price-' + index);
-                var taxInput = document.getElementById('tax-' + index);
-                var priceWithTaxInput = document.getElementById('pricewithtax-' + index);
-
-                var price = parseFloat(String(priceInput.value).replace(',', '.')) || 0;
-                var taxRate = parseFloat(String(taxInput.value).replace(',', '.')) || 0; // Tax rate as a percentage
-
-                var priceWithTax = price + (price * taxRate / 100);
-
-                // Round the price with tax to the nearest integer
-                priceWithTax = Math.round(priceWithTax);
-
-                // Update the price with tax field
-                priceWithTaxInput.value = priceWithTax;
-            }
-
-            // Attach event listeners to all price inputs
-            document.querySelectorAll('input[id^="price-"]').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    var index = this.id.split('-')[1];
-                    updatePriceWithTax(index);
-                });
-            });
-
-            // Attach event listeners to all tax inputs
-            document.querySelectorAll('input[id^="tax-"]').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    var index = this.id.split('-')[1];
-                    updatePriceWithTax(index);
-                });
-            });
-
-            // „Цена“ (со ДДВ) може да се менува рачно -> Цена без ДДВ се пресметува наназад
-            document.querySelectorAll('input[id^="pricewithtax-"]').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    var index = this.id.split('-')[1];
-                    var priceInput = document.getElementById('price-' + index);
-                    var taxInput = document.getElementById('tax-' + index);
-
-                    var priceWithTax = parseFloat(String(this.value).replace(',', '.')) || 0;
-                    var taxRate = parseFloat(String(taxInput.value).replace(',', '.')) || 0;
-
-                    var price = taxRate > 0 ? priceWithTax / (1 + taxRate / 100) : priceWithTax;
-                    priceInput.value = (Math.round(price * 100) / 100).toString().replace('.', ',');
-                });
-            });
-            // ================= ВК.РАСПЛ. (СО ДДВ) -> СЕ ДЕЛИ НА СТАНАРИТЕ =================
-            // пр. Одржување на лифт 3.000 / 30 станари = 100,00 по станар со ДДВ, без ДДВ 84,75
-            function num(v) { return parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')) || 0; }
-            function fmt(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); }
-
-            function applyTotal(index) {
-                var totalInput = document.getElementById('total-' + index);
-                var hint = document.getElementById('totalhint-' + index);
-                if (!totalInput) return false;
-
-                var total = num(totalInput.value);
-                if (total <= 0) { if (hint) hint.textContent = ''; return false; }
-
-                var count = parseInt(totalInput.dataset.count, 10) || 0;
-                var taxInput = document.getElementById('tax-' + index);
-                var tax = num(taxInput && taxInput.value);
-
-                if (count <= 0) {
-                    if (hint) hint.textContent = 'Се дели на станарите при фактура.';
-                    return true;
-                }
-
-                var gross = total / count;
-                var net = tax > 0 ? gross / (1 + tax / 100) : gross;
-
-                document.getElementById('price-' + index).value = fmt(net);
-                document.getElementById('pricewithtax-' + index).value = fmt(gross);
-                if (hint) hint.textContent = fmt(total) + ' ÷ ' + count + ' станари = ' + fmt(gross) + ' со ДДВ';
-                return true;
-            }
-
-            document.querySelectorAll('input[id^="total-"]').forEach(function (input) {
-                var index = input.id.split('-')[1];
-                input.addEventListener('input', function () { applyTotal(index); });
-                applyTotal(index);
-            });
-
-            // Ако Вк.распл. е внесено, Данокот ја менува само цената без ДДВ (со ДДВ останува делот по станар)
-            document.querySelectorAll('input[id^="tax-"]').forEach(function (input) {
-                input.addEventListener('input', function () { applyTotal(this.id.split('-')[1]); });
-            });
-
-            // Рачна цена -> Вк.распл. се брише (цената станува извор)
-            document.querySelectorAll('input[id^="price-"], input[id^="pricewithtax-"]').forEach(function (input) {
-                input.addEventListener('input', function () {
-                    var index = this.id.split('-')[1];
-                    var totalInput = document.getElementById('total-' + index);
-                    if (totalInput && num(totalInput.value) > 0) {
-                        totalInput.value = '';
-                        var hint = document.getElementById('totalhint-' + index);
-                        if (hint) hint.textContent = '';
-                    }
-                });
-            });
-        });
-    </script>
+    <partial name="_BuildingProductsScript" />
 
 }

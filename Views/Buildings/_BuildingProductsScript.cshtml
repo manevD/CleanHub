@@ -1,0 +1,127 @@
+@*
+    Објекти Create/Edit – ставките (BuildingProducts):
+    Цена без ДДВ <-> Цена (со ДДВ), Вк.распл. (со ДДВ) се дели на станарите,
+    копче „+ Ново поле“ (нема однапред празни редови; празните не се зачувуваат).
+*@
+@{
+    var defaultCount = (ViewBag.ActiveCustomerCount as int?) ?? 0;
+}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var container = document.getElementById('buildingProductsContainer');
+        if (!container) return;
+
+        var defaultCount = @defaultCount;
+
+        function num(v) { return parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')) || 0; }
+        function fmt(v) { return (Math.round(v * 100) / 100).toFixed(2).replace('.', ','); }
+        function el(prefix, index) { return document.getElementById(prefix + '-' + index); }
+        function indexOf(input) { return input.id.substring(input.id.lastIndexOf('-') + 1); }
+
+        // Цена без ДДВ + Данок -> Цена (заокружено на цел број, како досега)
+        function updatePriceWithTax(index) {
+            var price = num(el('price', index).value);
+            var tax = num(el('tax', index).value);
+            el('pricewithtax', index).value = Math.round(price + price * tax / 100);
+        }
+
+        // Цена (со ДДВ) рачно -> Цена без ДДВ наназад
+        function updatePriceFromGross(index) {
+            var gross = num(el('pricewithtax', index).value);
+            var tax = num(el('tax', index).value);
+            var price = tax > 0 ? gross / (1 + tax / 100) : gross;
+            el('price', index).value = (Math.round(price * 100) / 100).toString().replace('.', ',');
+        }
+
+        // Вк.распл. (со ДДВ) / станари -> Цена; без ДДВ = Цена / (1 + ДДВ)
+        // пр. Одржување на лифт 3.000 / 30 станари = 100,00 со ДДВ, без ДДВ 84,75
+        function applyTotal(index) {
+            var totalInput = el('total', index);
+            var hint = el('totalhint', index);
+            if (!totalInput) return false;
+
+            var total = num(totalInput.value);
+            if (total <= 0) { if (hint) hint.textContent = ''; return false; }
+
+            var count = parseInt(totalInput.dataset.count, 10) || 0;
+            if (count <= 0) {
+                if (hint) hint.textContent = 'Се дели на станарите при фактура.';
+                return true;
+            }
+
+            var tax = num(el('tax', index).value);
+            var gross = total / count;
+            var net = tax > 0 ? gross / (1 + tax / 100) : gross;
+
+            el('price', index).value = fmt(net);
+            el('pricewithtax', index).value = fmt(gross);
+            if (hint) hint.textContent = fmt(total) + ' ÷ ' + count + ' станари = ' + fmt(gross) + ' со ДДВ';
+            return true;
+        }
+
+        function clearTotal(index) {
+            var totalInput = el('total', index);
+            if (totalInput && num(totalInput.value) > 0) {
+                totalInput.value = '';
+                var hint = el('totalhint', index);
+                if (hint) hint.textContent = '';
+            }
+        }
+
+        // Еден handler за сите редови (и за новите)
+        container.addEventListener('input', function (e) {
+            var t = e.target;
+            if (!t.id) return;
+            var index = indexOf(t);
+
+            if (t.id.indexOf('total-') === 0) {
+                applyTotal(index);
+            } else if (t.id.indexOf('tax-') === 0) {
+                if (!applyTotal(index)) updatePriceWithTax(index);
+            } else if (t.id.indexOf('pricewithtax-') === 0) {
+                clearTotal(index);
+                updatePriceFromGross(index);
+            } else if (t.id.indexOf('price-') === 0) {
+                clearTotal(index);
+                updatePriceWithTax(index);
+            }
+        });
+
+        container.querySelectorAll('input[id^="total-"]').forEach(function (input) {
+            applyTotal(indexOf(input));
+        });
+
+        // ================= + НОВО ПОЛЕ =================
+        var addButton = document.getElementById('addBuildingProduct');
+        if (addButton) {
+            addButton.addEventListener('click', function () {
+                var i = container.querySelectorAll('.product-row').length;
+                var p = 'BuildingProducts[' + i + ']';
+
+                var row = document.createElement('div');
+                row.className = 'row product-row';
+                row.innerHTML =
+                    '<div class="col-sm-3"><div class="form-group"><label>Опис</label>' +
+                        '<input type="text" name="' + p + '.ArticleNotes" class="form-control form-control-sm" placeholder="Опис (задолжително)" /></div></div>' +
+                    '<div class="col-sm-1"><div class="form-group"><label>Ед.М</label>' +
+                        '<input type="text" name="' + p + '.UnitOfMeasurement" class="form-control form-control-sm" value="бр." /></div></div>' +
+                    '<div class="col-sm-1"><div class="form-group"><label>Кол.</label>' +
+                        '<input type="text" inputmode="decimal" name="' + p + '.Quantity" class="form-control form-control-sm" value="1" /></div></div>' +
+                    '<div class="col-sm-1"><div class="form-group"><label>Данок</label>' +
+                        '<input type="text" inputmode="decimal" name="' + p + '.Tax" id="tax-' + i + '" class="form-control form-control-sm" value="18" /></div></div>' +
+                    '<div class="col-sm-2"><div class="form-group"><label>Цена без ДДВ</label>' +
+                        '<input type="text" inputmode="decimal" name="' + p + '.Price" id="price-' + i + '" class="form-control form-control-sm" value="0" /></div></div>' +
+                    '<div class="col-sm-2"><div class="form-group"><label>Цена</label>' +
+                        '<input type="text" inputmode="decimal" name="' + p + '.PriceWithTax" id="pricewithtax-' + i + '" class="form-control form-control-sm" value="0" /></div></div>' +
+                    '<div class="col-sm-2"><div class="form-group"><label>Вк.распл. (со ДДВ)</label>' +
+                        '<input type="text" inputmode="decimal" name="' + p + '.Total" id="total-' + i + '" class="form-control form-control-sm" placeholder="0,00" autocomplete="off" data-count="' + defaultCount + '" />' +
+                        '<small class="text-muted d-block" id="totalhint-' + i + '"></small></div></div>' +
+                    '<input type="hidden" name="' + p + '.Input" value="0" />' +
+                    '<input type="hidden" name="' + p + '.Output" value="0" />';
+
+                container.appendChild(row);
+                row.querySelector('input').focus();
+            });
+        }
+    });
+</script>

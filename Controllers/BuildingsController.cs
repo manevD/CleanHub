@@ -111,8 +111,7 @@ namespace CleanHub.Controllers
                 BuildingProducts =
                     App.FullMapper.Map<List<BuildingProductViewModel>>(await _unitOfWork.Products.GetAllAsync())
             };
-            buildingViewModel.BuildingProducts.AddRange(InitializeDefaultBuildingProducts());
-
+            // Нема однапред празни редови – ново поле се додава со „+ Ново поле“
             return View(buildingViewModel);
         }
 
@@ -122,7 +121,8 @@ namespace CleanHub.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(BuildingViewModel building)
         {
-            building.BuildingProducts?.RemoveAll(x => string.IsNullOrEmpty(x.ArticleNotes));
+            // Ставки без опис не се зачувуваат
+            building.BuildingProducts?.RemoveAll(x => string.IsNullOrWhiteSpace(x.ArticleNotes));
             building.BuildingProducts?.ForEach(x => x.BuildingId = building.Id);
 
             if (ModelState.IsValid)
@@ -225,7 +225,8 @@ namespace CleanHub.Controllers
                     App.FullMapper.Map<List<BuildingProductViewModel>>(await _unitOfWork.Products.GetAllAsync());
             }
 
-            building.BuildingProducts.AddRange(InitializeDefaultBuildingProducts());
+            // Нема однапред празни редови (и старите празни не се прикажуваат) – „+ Ново поле“ во формата
+            building.BuildingProducts.RemoveAll(x => string.IsNullOrWhiteSpace(x.ArticleNotes));
 
             // Број на станари по ставка (за Вк.распл. -> цена по станар), исто како при фактура
             var calculator = new PriceCalculator((buildingEntity.Customers ?? new List<Customer>()).ToList());
@@ -245,6 +246,8 @@ namespace CleanHub.Controllers
                 return NotFound();
             }
 
+            // Ставки без опис не се зачувуваат (празните постоечки се бришат при зачувување)
+            building.BuildingProducts?.RemoveAll(x => string.IsNullOrWhiteSpace(x.ArticleNotes));
             building.BuildingProducts?.ForEach(x => x.BuildingId = id);
 
             if (ModelState.IsValid)
