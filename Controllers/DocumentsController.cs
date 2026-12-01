@@ -223,6 +223,17 @@ namespace CleanHub.Controllers
                             {_config.Value.Address}";
             }
 
+            // Линк за онлајн плаќање (само неплатени) – бројот и износот се веќе пополнети
+            var payUrl = HttpContext.RequestServices
+                .GetRequiredService<IOptions<OnlinePaymentsConfig>>().Value.PayUrl;
+            var payLink = PaymentLink.Build(payUrl, document);
+            if (payLink != null)
+            {
+                emailBody += $@"
+
+Платете онлајн со картичка: {payLink}";
+            }
+
             var queue = HttpContext.RequestServices.GetRequiredService<CleanHub.Services.Email.InvoiceMailQueue>();
 
             await queue.EnqueueAsync(new CleanHub.Services.Email.InvoiceMailJob

@@ -23,6 +23,12 @@ namespace CleanHub.Config
         /// <summary>Час на секојдневното читање (време во Скопје). 0 = полноќ.</summary>
         public int DailyHour { get; set; } = 0;
 
+        /// <summary>
+        /// Страна за онлајн плаќање (QR-код на фактурата и линк во е-поштата).
+        /// Празно = исклучено. Линкот добива ?faktura=..&amp;godina=..&amp;iznos=..&amp;email=..
+        /// </summary>
+        public string? PayUrl { get; set; } = "https://martihigiena.mk/fastpay2";
+
         public bool IsConfigured => !string.IsNullOrWhiteSpace(Username) && !string.IsNullOrWhiteSpace(Password);
     }
 }

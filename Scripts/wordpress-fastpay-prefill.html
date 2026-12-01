@@ -1,0 +1,69 @@
+<!--
+  martihigiena.mk/fastpay2 – автоматско пополнување од линкот (QR-кодот на фактурата):
+    https://martihigiena.mk/fastpay2?faktura=15995&godina=2026&iznos=964&email=stanar@primer.mk
+
+  Каде се става: на страната fastpay2 во WordPress, како „Raw HTML“ / „Custom HTML“ елемент
+  (WPBakery), или преку „PHP Code Snippets“ / „Insert Headers and Footers“ во footer.
+
+  Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура),
+  па не треба да се знаат имињата во HTML-от. Ако формата се појавува дури по „СЕ СОГЛАСУВАМ“,
+  скриптата чека до 30 секунди да се појави.
+-->
+<script>
+(function () {
+    var params = new URLSearchParams(window.location.search);
+    var values = {
+        'Е-маил': params.get('email'),
+        'Број на Фактура': params.get('faktura'),
+        'Година на Фактура': params.get('godina'),
+        'Износ на Фактура': params.get('iznos')
+    };
+    if (!values['Број на Фактура']) return;
+
+    function norm(t) { return (t || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+
+    function inputAfter(labelEl) {
+        if (labelEl.htmlFor) {
+            var byFor = document.getElementById(labelEl.htmlFor);
+            if (byFor) return byFor;
+        }
+        var inputs = document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button])');
+        for (var i = 0; i < inputs.length; i++) {
+            if (labelEl.compareDocumentPosition(inputs[i]) & Node.DOCUMENT_POSITION_FOLLOWING) return inputs[i];
+        }
+        return null;
+    }
+
+    function setValue(input, value) {
+        var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, value); // работи и со React/Vue форми
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    var done = {};
+    function tryFill() {
+        var candidates = document.querySelectorAll('label, p, span, div, strong, b, h4, h5, h6');
+        Object.keys(values).forEach(function (label) {
+            if (done[label] || !values[label]) return;
+            for (var i = 0; i < candidates.length; i++) {
+                var el = candidates[i];
+                if (el.children.length > 1) continue;
+                if (norm(el.textContent).indexOf(norm(label)) !== 0) continue;
+                var input = inputAfter(el);
+                if (input) {
+                    setValue(input, values[label]);
+                    done[label] = true;
+                    break;
+                }
+            }
+        });
+        return Object.keys(values).every(function (k) { return done[k] || !values[k]; });
+    }
+
+    var tries = 0;
+    var timer = setInterval(function () {
+        if (tryFill() || ++tries > 60) clearInterval(timer); // до 30 секунди
+    }, 500);
+})();
+</script>

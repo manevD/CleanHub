@@ -1,5 +1,6 @@
 @model CleanHub.ViewModels.DocumentViewModel
 @using CleanHub.Entities.Enums
+@inject Microsoft.Extensions.Options.IOptions<CleanHub.Config.OnlinePaymentsConfig> PayOptions
 
 @{
     double summ = 0;
@@ -497,6 +498,23 @@
                                                 </strong>
                                             }
                                         </div>
+
+                                        @* ОНЛАЈН ПЛАЌАЊЕ: QR-код (само за неплатени фактури) *@
+                                        @{
+                                            var payLink = CleanHub.Helpers.PaymentLink.Build(PayOptions.Value.PayUrl, Model);
+                                            var payQr = CleanHub.Helpers.PaymentLink.QrDataUri(payLink);
+                                        }
+                                        @if (payQr != null)
+                                        {
+                                            <div class="invoice-pay-online" style="display:flex;align-items:center;gap:10px;margin-top:8px;">
+                                                <img src="@payQr" alt="QR за онлајн плаќање" style="width:22mm;height:22mm;" />
+                                                <div style="font-size:11px;line-height:1.35;">
+                                                    <strong style="font-size:12px;">Платете онлајн со картичка</strong><br />
+                                                    Скенирајте го кодот со телефон – бројот и износот на фактурата се веќе пополнети.<br />
+                                                    <span style="color:#555;">@(new Uri(PayOptions.Value.PayUrl!).Host)@(new Uri(PayOptions.Value.PayUrl!).AbsolutePath.TrimEnd('/'))</span>
+                                                </div>
+                                            </div>
+                                        }
 
                                         <!-- ПОТПИСИ -->
                                         <div class="inv--note">
