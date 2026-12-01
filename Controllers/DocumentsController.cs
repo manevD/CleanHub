@@ -172,39 +172,34 @@ namespace CleanHub.Controllers
             }).ToList();
         }
 
+        /// <summary>
+        /// Е-пошта со фактура. БРЗО: HTML-от се прави тука, а PDF-от и праќањето
+        /// се во позадина (InvoiceMailQueue) – „Креирај и прати“ не чека SMTP.
+        /// Редицата е на диск (App_Data/MailQueue) и преживува рестарт; неуспешните се обидуваат повторно.
+        /// </summary>
         public async Task CreateAndSend(DocumentViewModel document)
         {
-            using (SmtpClient smtpClient = new SmtpClient(_smtpConfig.Value.Server))
+            if (document.CustomerId == null)
             {
-                smtpClient.Credentials = new NetworkCredential(_smtpConfig.Value.Email, _smtpConfig.Value.Passwort);
-                smtpClient.EnableSsl = true;
-                if (document.CustomerId == null)
+                var documentEntity = await _unitOfWork.Documents.GetByIdAsync(d => d.Id == document.Id, query => query.Include(d => d.Books).Include(d => d.Customer));
+                if (documentEntity != null)
                 {
-                    var documentEntity = await _unitOfWork.Documents.GetByIdAsync(d => d.Id == document.Id, query => query.Include(d => d.Books).Include(d => d.Customer));
-                    if (documentEntity != null)
-                    {
-                        document = App.FullMapper.Map<DocumentViewModel>(documentEntity);
-                    }
+                    document = App.FullMapper.Map<DocumentViewModel>(documentEntity);
                 }
+            }
 
-                document.IsForPdf = true;
+            document.IsForPdf = true;
 
-                string htmlContent =
-                    await RenderPartialViewToStringAsync("~/Views/Shared/_DocumentDetailPartial.cshtml", document);
-                var request = _httpContextAccessor?.HttpContext?.Request;
-                string baseUrl = $"{request?.Scheme}://{request?.Host.Value}/";
-                HtmlToPdf converter = new HtmlToPdf();
-                htmlContent = PdfSpeed.Prepare(converter, htmlContent);
-                PdfDocument doc = converter.ConvertHtmlString(htmlContent, baseUrl);
-                MemoryStream pdfStream = new MemoryStream();
+            string htmlContent =
+                await RenderPartialViewToStringAsync("~/Views/Shared/_DocumentDetailPartial.cshtml", document);
+            var request = _httpContextAccessor?.HttpContext?.Request;
+            string baseUrl = $"{request?.Scheme}://{request?.Host.Value}/";
 
-                doc.Save(pdfStream);
-                pdfStream.Position = 0;
-                string emailBody = string.Empty;
-                if (document.PaymentStatus == (int)PaymentStatus.Платено)
-                {
-                    emailBody =
-                    @$"Почитувани,
+            string emailBody;
+            if (document.PaymentStatus == (int)PaymentStatus.Платено)
+            {
+                emailBody =
+                @$"Почитувани,
 
                             Во прилог ви ја праќаме сметката за {document.Date.Value.Month}/{document.Date.Value.Year}. 
                             Во случај на било какви прашања или недоразбирања можете слободно да не контактирате. Ви благодариме за Вашето внимание и соработка.
@@ -213,11 +208,11 @@ namespace CleanHub.Controllers
                             {_config.Value.PhoneNumber}
                             {_config.Value.Email}
                             {_config.Value.Address}";
-                }
-                else
-                {
-                    emailBody =
-                    @$"Почитувани,
+            }
+            else
+            {
+                emailBody =
+                @$"Почитувани,
 
                             Во прилог ви ја праќаме сметката за {document.Date.Value.Month}/{document.Date.Value.Year}. Ве молиме, проверете ја прикачената сметка и извршете ги потребните активности за плаќање.
                             Во случај на било какви прашања или недоразбирања можете слободно да не контактирате. Ви благодариме за Вашето внимание и соработка.
@@ -226,20 +221,21 @@ namespace CleanHub.Controllers
                             {_config.Value.PhoneNumber}
                             {_config.Value.Email}
                             {_config.Value.Address}";
-                }
-
-                MailMessage message = new MailMessage();
-                message.From = new MailAddress(_smtpConfig.Value.Email);
-                message.To.Add(document?.Customer?.Email);
-                message.Subject = string.Concat("Сметка Марти Хигиена ", document.Customer?.CustomerInfo, " за ", document.Date.Value.Month, "/",
-                    document.Date.Value.Year);
-                message.Body = emailBody;
-                message.Attachments.Add(new Attachment(pdfStream,
-                    string.Concat("МартиХигиена", document.Date.Value.Month, "/", document.Date.Value.Year, ".pdf")));
-                smtpClient.UseDefaultCredentials = false;
-                await smtpClient.SendMailAsync(message);
-                doc.Close();
             }
+
+            var queue = HttpContext.RequestServices.GetRequiredService<CleanHub.Services.Email.InvoiceMailQueue>();
+
+            await queue.EnqueueAsync(new CleanHub.Services.Email.InvoiceMailJob
+            {
+                DocumentId = document.Id,
+                To = document?.Customer?.Email ?? "",
+                Subject = string.Concat("Сметка Марти Хигиена ", document.Customer?.CustomerInfo, " за ", document.Date.Value.Month, "/",
+                    document.Date.Value.Year),
+                Body = emailBody,
+                AttachmentName = string.Concat("МартиХигиена", document.Date.Value.Month, "/", document.Date.Value.Year, ".pdf"),
+                Html = htmlContent,
+                BaseUrl = baseUrl
+            });
         }
 
         private int GetOverdueFeePercentage(int overdueDays)
@@ -2153,6 +2149,37 @@ namespace CleanHub.Controllers
 
                 PdfDocument endDoc = null;
 
+                // БРЗО: HTML на сите фактури се собира, па се конвертира заедно (PdfSpeed.ConvertMany)
+                var pdfParts = new List<string>();
+                string pdfBaseUrl = null;
+
+                // БРЗО: долгот за сите станари со 2 барања (порано 2 барања за секоја фактура)
+                var debtUtcToday = DateOnly.FromDateTime(DateTime.UtcNow);
+                var debtCustomerIds = documents
+                    .Where(d => d?.CustomerId != null)
+                    .Select(d => d.CustomerId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var debtDocsByCustomer = (await _unitOfWork.Documents.Query()
+                        .AsNoTracking()
+                        .Where(c => c.CustomerId.HasValue &&
+                                    debtCustomerIds.Contains(c.CustomerId.Value) &&
+                                    c.DateReceived.HasValue &&
+                                    c.DateReceived.Value < debtUtcToday)
+                        .Select(c => new { CustomerId = c.CustomerId!.Value, c.Date, c.TotalOutput })
+                        .ToListAsync())
+                    .ToLookup(x => x.CustomerId);
+
+                var debtBooksByCustomer = (await _unitOfWork.BookFinancials.Query()
+                        .AsNoTracking()
+                        .Where(b => b.CustomerId.HasValue &&
+                                    debtCustomerIds.Contains(b.CustomerId.Value) &&
+                                    b.InvoiceId == (int)InvoiceTyp.Recieve)
+                        .Select(b => new { CustomerId = b.CustomerId!.Value, b.Demands, b.Owes, b.DatumF })
+                        .ToListAsync())
+                    .ToLookup(x => x.CustomerId);
+
                 try
                 {
                     endDoc = new PdfDocument();
@@ -2191,14 +2218,9 @@ namespace CleanHub.Controllers
                             // ====================================================
                             // GET CUSTOMER DEBTS
                             // ====================================================
-                            var utcToday = DateOnly.FromDateTime(DateTime.UtcNow);
-
-                            var customerDocs = await _unitOfWork.Documents.GetAllAsync(x => x.Where(c =>
-                                c.CustomerId == document.CustomerId &&
-                                c.DateReceived.HasValue &&
-                                c.DateReceived.Value < utcToday
-                            ));
-                            var dataBookFinancial = await _unitOfWork.BookFinancials.GetAllAsync(x => x.Where(b => b.CustomerId == document.CustomerId && b.InvoiceId == (int)InvoiceTyp.Recieve));
+                            // (податоците се вчитани еднаш за сите станари – погоре)
+                            var customerDocs = debtDocsByCustomer[document.CustomerId ?? -1].ToList();
+                            var dataBookFinancial = debtBooksByCustomer[document.CustomerId ?? -1].ToList();
 
                             var pobaruva = dataBookFinancial.Sum(x => x.Demands);
 
@@ -2346,81 +2368,8 @@ namespace CleanHub.Controllers
                             // generatePdf=false (збирна по група): само праќање, без PDF за печатење
                             if (generatePdf && (!sendToMail && !isPayed))
                             {
-                                PdfDocument singleDoc = null;
-
-                                try
-                                {
-                                    var converter = new HtmlToPdf();
-
-                                    converter.Options.PdfPageSize = PdfPageSize.A4;
-                                    converter.Options.PdfPageOrientation = PdfPageOrientation.Portrait;
-
-                                    converter.Options.MarginTop = 5;
-                                    converter.Options.MarginBottom = 5;
-                                    converter.Options.MarginLeft = 5;
-                                    converter.Options.MarginRight = 5;
-
-                                    converter.Options.WebPageWidth = 794;
-                                    converter.Options.WebPageHeight = 0;
-                                    converter.Options.WebPageFixedSize = false;
-
-                                    converter.Options.AutoFitWidth = HtmlToPdfPageFitMode.ShrinkOnly;
-                                    converter.Options.AutoFitHeight = HtmlToPdfPageFitMode.NoAdjustment;
-                                    htmlContent = PdfSpeed.Prepare(converter, htmlContent);
-                                    singleDoc = string.IsNullOrWhiteSpace(baseUrl)
-                                        ? converter.ConvertHtmlString(htmlContent)
-                                        : converter.ConvertHtmlString(
-                                            htmlContent,
-                                            baseUrl);
-
-                                    if (singleDoc == null)
-                                    {
-                                        throw new Exception(
-                                            $"SelectPdf returned null PdfDocument. " +
-                                            $"DocumentId={item.Id}");
-                                    }
-
-                                    if (singleDoc.Pages == null ||
-                                        singleDoc.Pages.Count == 0)
-                                    {
-                                        throw new Exception(
-                                            $"SelectPdf generated 0 pages. " +
-                                            $"DocumentId={item.Id}");
-                                    }
-
-                                    // =================================================
-                                    // IMPORTANT
-                                    // Append entire document instead of AddPage()
-                                    // =================================================
-
-                                    if (true)
-                                    {
-
-                                    }
-                                    endDoc.Append(singleDoc);
-
-                                    singleDoc = null;
-                                }
-                                catch (Exception pdfEx)
-                                {
-                                    throw new Exception(
-                                        $"ERROR converting HTML to PDF. " +
-                                        $"DocumentId={item.Id}, " +
-                                        $"DocumentNumber={item.Number}, " +
-                                        $"HTML length={htmlContent.Length}, " +
-                                        $"BaseUrl={baseUrl}",
-                                        pdfEx);
-                                }
-                                finally
-                                {
-                                    try
-                                    {
-                                        singleDoc?.Close();
-                                    }
-                                    catch
-                                    {
-                                    }
-                                }
+                                pdfParts.Add(htmlContent);
+                                pdfBaseUrl ??= baseUrl;
                             }
                         }
                         catch (Exception documentEx)
@@ -2442,6 +2391,22 @@ namespace CleanHub.Controllers
                     if (!generatePdf)
                     {
                         return new OkResult();
+                    }
+
+                    // ============================================================
+                    // CONVERT HTML -> PDF (заедно, по 20 фактури во една конверзија)
+                    // ============================================================
+
+                    try
+                    {
+                        endDoc?.Close();
+                        endDoc = PdfSpeed.ConvertMany(pdfParts, pdfBaseUrl);
+                    }
+                    catch (Exception pdfEx)
+                    {
+                        throw new Exception(
+                            $"ERROR converting HTML to PDF. Invoices={pdfParts.Count}, BaseUrl={pdfBaseUrl}",
+                            pdfEx);
                     }
 
                     if (endDoc == null)
@@ -3794,8 +3759,25 @@ namespace CleanHub.Controllers
                     total = owes - demands;
                 }
 
-                PdfDocument endDoc = new PdfDocument();
-                MemoryStream pdfStream = new MemoryStream();
+                // БРЗО: HTML на сите фактури -> една конверзија (PdfSpeed.ConvertMany)
+                var pdfParts = new List<string>();
+                string pdfBaseUrl = null;
+
+                // БРЗО: долгот за сите станари со едно барање (порано по едно за секоја фактура)
+                var debtCustomerIds = documents
+                    .Where(d => d?.CustomerId != null)
+                    .Select(d => d.CustomerId!.Value)
+                    .Distinct()
+                    .ToList();
+
+                var debtByCustomer = (await _unitOfWork.Documents.Query()
+                        .AsNoTracking()
+                        .Where(x => x.CustomerId.HasValue &&
+                                    debtCustomerIds.Contains(x.CustomerId.Value) &&
+                                    x.PaymentStatus != 0)
+                        .Select(x => new { CustomerId = x.CustomerId!.Value, x.Id, x.ToDocument, x.DateReceived, x.TotalOutput })
+                        .ToListAsync())
+                    .ToLookup(x => x.CustomerId);
 
                 foreach (var item in documents)
                 {
@@ -3804,8 +3786,7 @@ namespace CleanHub.Controllers
 
                     document.TotalBuildingDemands = (int)demands;
                     document.TotalBuildingOwes = (int)owes;
-                    var debtCustomerId = item.CustomerId;
-                    var debt = _unitOfWork.Documents.GetAll(q => q.Where(x => x.CustomerId == debtCustomerId && x.PaymentStatus != 0)).ToList();
+                    var debt = debtByCustomer[item.CustomerId ?? -1].ToList();
 
                     if (debt != null && debt.Any())
                     {
@@ -3835,17 +3816,14 @@ namespace CleanHub.Controllers
                         string htmlContent = await RenderPartialViewToStringAsync("~/Views/Shared/_DocumentDetailPartialPrint.cshtml", document);
 
                         var request = _httpContextAccessor?.HttpContext?.Request;
-                        string baseUrl = $"{request?.Scheme}://{request?.Host.Value}/";
+                        pdfBaseUrl ??= $"{request?.Scheme}://{request?.Host.Value}/";
 
-                        HtmlToPdf converter = new HtmlToPdf();
-                        PdfSpeed.UseA4(converter);
-                        htmlContent = PdfSpeed.Prepare(converter, htmlContent);
-                        PdfDocument doc = converter.ConvertHtmlString(htmlContent, baseUrl);
-
-                        endDoc.Append(doc);
+                        pdfParts.Add(htmlContent);
                     }
                 }
 
+                // Сите фактури заедно (по 20 во една конверзија)
+                PdfDocument endDoc = PdfSpeed.ConvertMany(pdfParts, pdfBaseUrl);
                 byte[] pdf = endDoc.Save();
                 endDoc.Close();
 

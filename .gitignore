@@ -365,3 +365,7 @@ FodyWeavers.xsd
 
 # Онлајн уплати (cPay) — локални податоци, не во git
 App_Data/
+
+# DataProtection keys (secret, не се commit-ираат)
+App_Data/DataProtection-Keys/
+App_Data/MailQueue/
