@@ -1,307 +1,455 @@
-﻿<div class="fq-tab-section">
-    <div class="row">
-        <div class="col-md-12">
-            <br />
-            <h2 class="text-center">Прирачник за Марти Хигиена</h2>
-            <br />
-            <div class="accordion" id="pagesKnowledgeBase">
+﻿@{
+    ViewData["Title"] = "Помош";
+}
 
-                <h5>Основни функции</h5>
+<style>
+    .help { max-width: 980px; margin: 0 auto; }
+    .help-hero { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 18px; }
+    .help-hero h2 { margin: 0 0 4px; font-weight: 750; }
+    .help-hero p { margin: 0; color: var(--text-2); }
+    .help-search { flex: 0 1 340px; }
+    .help-toc { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+    .help-toc a { padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--text-2); text-decoration: none; background: var(--surface); }
+    .help-toc a:hover { border-color: var(--brand); color: var(--brand); }
 
-                <div class="card">
-                    <div class="card-header" id="fqheadingThree">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseThree" aria-expanded="false" aria-controls="fqcollapseThree">
-                            <p>Детали</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseThree" class="collapse" aria-labelledby="fqheadingThree" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Кога ке претиснеме на менито *Објекти* или *Станари* или некое друго мени каде што има функции, ке се забележи една иконка како окце. Тоа означува преглед на Предметот (гледање на спецификации). Со негов клик корисникот ќе биде насочен кон
-                                нова страна за детално прегледување на предметот.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+    .help-section { margin-bottom: 22px; scroll-margin-top: 80px; }
+    .help-section > h3 { font-size: 1.05rem; font-weight: 750; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+    .help-section > h3 .help-num { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 8px; background: var(--brand-50); color: var(--brand); font-size: .8rem; }
 
-                <div class="card">
-                    <div class="card-header" id="fqheadingTwo">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseTwo" aria-expanded="true" aria-controls="fqcollapseTwo">
-                            <p>Менување</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseTwo" class="collapse" aria-labelledby="fqheadingTwo" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Кога ке претиснеме на менито *Објекти* или *Станари* или некое друго мени каде што има функции, ке се забележи една иконка како пенкало. Тоа означува менување на Предметот. Со негов клик корисникот ќе биде насочен кон
-                                нова страна за менување на предметот.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+    .help details { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); margin-bottom: 6px; }
+    .help details[open] { box-shadow: var(--shadow-sm); }
+    .help summary { cursor: pointer; padding: 11px 14px; font-weight: 650; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+    .help summary::-webkit-details-marker { display: none; }
+    .help summary::after { content: '+'; color: var(--text-3); font-weight: 700; }
+    .help details[open] summary::after { content: '–'; }
+    .help .help-body { padding: 0 14px 12px; color: var(--text); }
+    .help .help-body p, .help .help-body li { line-height: 1.55; }
+    .help .help-body ul, .help .help-body ol { padding-left: 1.2rem; margin-bottom: .6rem; }
+    .help .help-path { display: inline-block; font-size: .78rem; font-weight: 650; color: var(--brand); background: var(--brand-50); border-radius: 6px; padding: 1px 8px; margin-bottom: 8px; }
+    .help .help-tip { border-left: 3px solid var(--brand); background: var(--surface-2); padding: 8px 12px; border-radius: 0 8px 8px 0; font-size: .9rem; margin: 8px 0; }
+    .help .help-warn { border-left-color: var(--warning); }
+    .help .help-example { font-family: var(--font-mono, ui-monospace, monospace); font-size: .85rem; background: var(--surface-2); padding: 6px 10px; border-radius: 8px; display: inline-block; }
+    .help-empty { display: none; padding: 30px; text-align: center; color: var(--text-3); }
+</style>
 
-                <div class="card">
-                    <div class="card-header" id="fqheadingFour">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseFour" aria-expanded="false" aria-controls="fqcollapseFour">
-                            <p>Бришење</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseFour" class="collapse" aria-labelledby="fqheadingFour" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Кога ке претиснеме на менито *Објекти* или *Станари* или некое друго мени каде што има функции, ке се забележи една иконка како корпа. Тоа означува бришење на Предметот. Со негов клик корисникот ќе го избрише предметот.
-                            </p>
-                        </div>
-                    </div>
-                </div>
+<div class="help">
 
-                <div class="card">
-                    <div class="card-header" id="fqheadingEight">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseEight" aria-expanded="false" aria-controls="fqcollapseEight">
-                            <p>Сортирање</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseEight" class="collapse" aria-labelledby="fqheadingEight" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Во секоја табела, имат повеќе колони. Со кликање на колоната, податоците ке се сортираат по редослед. Пример ако сортираме Станари по име и ако се измешани, со кликање на колоната Име, станарите ке бидат сортирани по азбучен ред.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header" id="fqheadingNine">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseNine" aria-expanded="false" aria-controls="fqcollapseNine">
-                            <p>Пребарување</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseNine" class="collapse" aria-labelledby="fqheadingNine" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Во секоја табела, имат повеќе колони. Со кликање на колоната, податоците ке се сортираат по редослед. Пример ако сортираме Станари по име и ако се измешани, со кликање на колоната Име, станарите ке бидат сортирани по азбучен ред.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header" id="fqheadingFive">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseFive" aria-expanded="false" aria-controls="fqcollapseFive">
-                            <p>Copy</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseFive" class="collapse" aria-labelledby="fqheadingFive" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Копирање на сите податоци во листата.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="card-header" id="fqheadingSix">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseSix" aria-expanded="false" aria-controls="fqcollapseSix">
-                            <p>CSV / Excel</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseSix" class="collapse" aria-labelledby="fqheadingSix" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Приказ на податоците во Excel. Се преферира користење на Excel. За функцијата да работи потребно е да се има инсталирано Excel на компјутерот за отварање на фајловите.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="card-header" id="fqheadingSeven">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseSeven" aria-expanded="false" aria-controls="fqcollapseSeven">
-                            <p>Print</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseSeven" class="collapse" aria-labelledby="fqheadingSeven" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Принт приказ за принтење на податоците во листата.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-                <h5>Објекти</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheadingOne">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseOne" aria-expanded="false" aria-controls="fqcollapseOne">
-                            <p>Креирање на објект</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseOne" class="collapse" aria-labelledby="fqheadingOne" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Со претискање на копчето *Креирај Објект* апликацијата ке ве навигира на креирање на нов објект. За креирање на нов објект потребно е да се внесат одредени спецификации како на пример : Име, Жиро-Сметка и Резервен фонд
-                                (може а и немора, се мисли колку месечно ке треба да плаќаат станарите). Под тие 3 спецификации се наоѓаат продуктите кој што се фиксни. Пример за *Чистење на влез* за оваа зграда ке се наплаќа 300 денари.
-                                Таа вредност ке биде превземена во креирањето на Сметки за одреден месец. (таму може повторно да се смени). Со пертискање на копчето *Зачувај* објектот ке биде зачуван во базата на податоци.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <h5>Партнери</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheadingten">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapseten" aria-expanded="false" aria-controls="fqcollapseten">
-                            <p>Креирање на партнер</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapseten" class="collapse" aria-labelledby="fqheadingten" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Со претискање на копчето *Креирај Партнер* апликацијата ке ве навигира на креирање на нов партнер. За креирање на нов партнер потребно е да се внесат одредени спецификации како на пример : Информации, Дејност, Адреса, Телефон,
-                                Е - Маил, Веб, Објект, Опис, Активен, Физичко лице, Во претплата (Станари коишто живеат во странство и оставаат пари пред време).
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-
-                <h5>Продукти</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheading12">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapse12" aria-expanded="false" aria-controls="fqcollapse12">
-                            <p>Креирање на продукт</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapse12" class="collapse" aria-labelledby="fqheading12" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Со претискање на копчето *Креирај Продукт* апликацијата ке ве навигира на креирање на нов партнер. За креирање на нов партнер потребно е да се внесат одредени спецификации како на пример :
-                                Опис, Количина, Ед.м, ДДВ, Цена, Цена сo ДДВ,
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <h5>Книжења</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheading13">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapse13" aria-expanded="false" aria-controls="fqcollapse13">
-                            <p>Пребарувања на Книжења</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapse13" class="collapse" aria-labelledby="fqheading13" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                При навигација во Книжења, се наоѓаат неколку параметри кои се битни за пребарувањето.
-                            </p>
-                            <ul>
-                                <li>Објект (може да се одбере објектот *Сите* и ке се пребарува во сите згради)</li>
-                                <li>Редовен или Резервен фонд</li>
-                                <li>Статус</li>
-                                <li>Дата од</li>
-                                <li>Дата до</li>
-                            </ul>
-                            <p>
-                                <b>Важно:</b> Секогаш гледајте полињата Дата од и Дата до да бидат исполнети со датуми за да може точно да се пребарува и помалку податоци да бидат превземени од базата на податоци. Напротив пребарувањето ке потрае подолго и ке бидат многу податоци прикажани.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-
-                <h5>Креирање Фактура</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheading14">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapse14" aria-expanded="false" aria-controls="fqcollapse14">
-                            <p>Креирање на Фактура - Поединечна / Збирна</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapse14" class="collapse" aria-labelledby="fqheading14" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Кликање на менито Креирај Фактура имате корисникот има избор да одбере дали сака да креира Поединечна или Збирна.
-                            </p>
-                            <p><b>Поединечна:</b> На десната страна има поле со сите Објекти што може да се одберат. Под тоа поле се одбира датумот. Најдобро е секогаш да се одбери 01.  Пример ако сакаме да креираме фактура за Јануари 2025 година одбираме 01.01.2025 </p>
-                            <p><b>Збирна:</b> Исто како и Поединечна со што имаме повеќе полиња во фактурата.</p>
-                            <p><b>Празните полиња служат за додавање на дополнителни дејности. Исто така може да се бележат да бидат директно одземени од резервниот фонд. Тоа е полето Р.Фонд</b></p>
-                            <br />
-                            <p><b>Две копчиња стојат на располагање : Зачувај и Зачувај и прати.</b></p>
-                            <p>
-                                Зачувај - зачувување во базата на податоци
-                            </p>
-                            <p>
-                                Зачувај и прати - зачувување во базата на податоци и праќање на сите станари што имаат оставено Е-Маил адреса.
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <h5>Сметки</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheading15">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapse15" aria-expanded="false" aria-controls="fqcollapse15">
-                            <p>По Документ / Струја</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapse15" class="collapse" aria-labelledby="fqheading15" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Навигација кон Сметки - По Документ. Тука се пребаруваат сметките кои се креирани за секој станар по зграда. Кога се пребарува по документ потребни се 4 параметри. Избор на објект, статус, време од, време до.
-                                Се препорачува најмногу пребарувања до 2 или 3 месеци. Пример: објект : Ристо Клепов бр.5, статус : Сите, од 01.03.2024 , до 01.04.2024. Со овие параметри ке се пребаруваат сметките за Март 2024 година за Ристо Клепов бр.5.
-                            </p>
-                            <p>
-                                Како опција се нудат 2 функции.
-                            </p>
-                            <ul>
-                                <li>Пребарувај: Пребарување на податоци</li>
-                                <li>Извади сметки :</li>
-                            </ul>
-                            <p>
-                                Извади сметки ке креира PDF фајл којшто ги соджи сите сметки за одредена зграда за зададен период по станар. Тој фајл ке биде слегнет и се наоѓа во Downloads. Со тоа се овозможува групно вадење на сметки. Функцијата трае малку подолгу бидејќи се креираат Сметки за секој станар поединечно.
-                            </p>
-                            <p>
-                                <b>
-                                    Како втора опција се нуди пребарување на сметки за струја по зададена зграда и даден период. Целта е да се води евиденција кои сметки се платени кои не.
-                                </b>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                <h5>Картици</h5>
-                <div class="card">
-                    <div class="card-header" id="fqheading16">
-                        <div class="mb-0" data-bs-toggle="collapse" role="navigation" data-bs-target="#fqcollapse16" aria-expanded="false" aria-controls="fqcollapse16">
-                            <p>Објекти / Станари</p>
-                        </div>
-                    </div>
-                    <div id="fqcollapse16" class="collapse" aria-labelledby="fqheading16" data-bs-parent="#pagesKnowledgeBase">
-                        <div class="card-body">
-                            <p>
-                                Навигација кон Картици - Објекти. Овде се понудени 2 функции. 1.Картица по згради. 2.Финансова картица
-                            </p>
-                            <p>
-                                1.Картица по згради :  Збир на сите уплати по зграда за зададен датум. (формат : ден.месец.година)
-                                Име, Уплата, Рез.Фонд, Трошок, Уплата-Р.Ф, Салдо
-                            </p>
-                            <p>
-                                2.Финансова картица : Сумирање на побарува и должи за одреден датум по зграда.
-                                Станар	Адреса	Побарува	Должи	Салдо
-                            </p>
-                            <br/>
-                            <br/>
-                            <p>
-                                Навигација кон Картици - Станари . Овде се понудени 2 функции. 1.1200. 2.1201
-                            </p>
-                            <p>
-                                1.1200 : Приказ на сметките од редовен фонд за зададен период
-                            </p>
-                            <p>
-                                1.1201 : Приказ на сметките од резервен фонд за зададен период
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <div class="help-hero">
+        <div>
+            <h2>Прирачник за Марти Хигиена</h2>
+            <p>Како работи апликацијата – по мени. Кликнете на прашање за да се отвори.</p>
+        </div>
+        <div class="help-search">
+            <input type="search" id="helpSearch" class="form-control" placeholder="Пребарај во помош… (пр. струја, ДДВ, PDF)" autocomplete="off" aria-label="Пребарај во помош" />
         </div>
     </div>
+
+    <nav class="help-toc" aria-label="Содржина">
+        <a href="#h-osnovno">Основно</a>
+        <a href="#h-objekti">Објекти</a>
+        <a href="#h-partneri">Партнери</a>
+        <a href="#h-produkti">Продукти</a>
+        <a href="#h-faktura">Креирај фактура</a>
+        <a href="#h-presmetka">Пресметка и ДДВ</a>
+        <a href="#h-smetki">Сметки и плаќање</a>
+        <a href="#h-online">Онлајн уплати</a>
+        <a href="#h-knizenja">Книжења и картици</a>
+        <a href="#h-ai">AI алатки</a>
+        <a href="#h-problemi">Чести проблеми</a>
+    </nav>
+
+    <!-- ================= ОСНОВНО ================= -->
+    <section class="help-section" id="h-osnovno">
+        <h3><span class="help-num">1</span>Основно</h3>
+
+        <details>
+            <summary>Мени и навигација</summary>
+            <div class="help-body">
+                <p>Менито лево ги содржи сите делови: <b>Објекти</b>, <b>Партнери</b>, <b>Продукти</b>, <b>Книжења</b>, <b>Онлајн уплати</b>, <b>Креирај фактура</b>, <b>Сметки</b>, <b>Картици</b> и AI алатките. Долу се копчињата <b>Плати сметка</b> (брзо плаќање) и <b>Помош</b>.</p>
+                <p>Горе десно е копчето за темна/светла тема и <b>Одјави се</b>.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Табели: преглед, измени, бришење, сортирање и пребарување</summary>
+            <div class="help-body">
+                <ul>
+                    <li><b>Око</b> – детален преглед на записот.</li>
+                    <li><b>Пенкало</b> – измени.</li>
+                    <li><b>Корпа</b> – бришење (прашува за потврда).</li>
+                    <li>Клик на <b>наслов на колона</b> ги сортира податоците (пр. станари по азбучен ред).</li>
+                    <li>Полето <b>Пребарај</b> над табелата ги филтрира редовите додека пишувате.</li>
+                    <li><b>Copy</b> ги копира податоците, <b>CSV / Excel</b> ги извезува во Excel, <b>Print</b> отвора приказ за печатење.</li>
+                </ul>
+                <p>Паѓачките листи за објект, станар и дејност имаат пребарување – почнете да пишувате име.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Броеви: запирка или точка</summary>
+            <div class="help-body">
+                <p>Во сите полиња за износи може да се пишува и со <b>запирка</b> и со <b>точка</b>: <span class="help-example">35,4</span> и <span class="help-example">35.4</span> е исто (35 денари и 40 дени).</p>
+                <div class="help-tip help-warn">Не пишувајте точка за илјадници – <span class="help-example">3000</span>, не <span class="help-example">3.000</span>.</div>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ОБЈЕКТИ ================= -->
+    <section class="help-section" id="h-objekti">
+        <h3><span class="help-num">2</span>Објекти (згради)</h3>
+
+        <details>
+            <summary>Креирање и измена на објект</summary>
+            <div class="help-body">
+                <span class="help-path">Објекти → Креирај / Пенкало</span>
+                <p>Се внесува <b>Име</b>, <b>Жиро-сметка</b>, <b>Резервен фонд</b> (колку месечно плаќа станарот) и <b>Група</b> (1–4, за збирна фактура). При креирање, апликацијата автоматски прави и скриен партнер за самата зграда (за резервниот фонд и трошоците).</p>
+                <p>Под податоците се <b>ставките</b> (артиклите) на зградата – пр. <i>Чистење на влез</i>, <i>Управител</i>, <i>Одржување на лифт</i>. Тие се земаат секој месец при креирање фактури (таму може повторно да се сменат само за тој месец).</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Ставки: Цена без ДДВ, Цена и Вк.распл.</summary>
+            <div class="help-body">
+                <p>Секоја ставка има <b>Опис</b>, <b>Ед.М</b>, <b>Кол.</b>, <b>Данок</b>, <b>Цена без ДДВ</b>, <b>Цена</b> (со ДДВ) и <b>Вк.распл. (со ДДВ)</b>.</p>
+                <ul>
+                    <li>Внесете <b>Цена без ДДВ</b> → Цената со ДДВ се пресметува сама.</li>
+                    <li>Или внесете <b>Цена</b> (со ДДВ) → Цената без ДДВ се пресметува наназад.</li>
+                    <li>Или внесете <b>Вк.распл.</b> – вкупна сума <b>со ДДВ</b> што се дели на станарите. Пример: <span class="help-example">Одржување на лифт 3.000 ÷ 30 станари = 100,00 со ДДВ (без ДДВ 84,75)</span></li>
+                </ul>
+                <p>Вк.распл. се дели само на станарите што ја плаќаат таа ставка (пр. лифтот само на тие со „Пресметај одржување лифт“, гаражата само на тие со гаража). Сумата се зачувува кај зградата и при секое креирање фактура повторно се дели на тогашниот број станари.</p>
+                <div class="help-tip">Ако рачно ја смените цената, Вк.распл. се брише – важи рачната цена.</div>
+            </div>
+        </details>
+
+        <details>
+            <summary>Ново поле и празни ставки</summary>
+            <div class="help-body">
+                <p>Со копчето <b>+ Ново поле</b> се додава нова ставка. Ставки <b>без опис не се зачувуваат</b> – празните редови се бришат при „Зачувај“.</p>
+                <p><b>Додади броеви за сортирање</b> (кај Измени) го одредува редоследот на станарите во зградата.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Група на зграда (1–4)</summary>
+            <div class="help-body">
+                <p>Групата се избира кај Објекти → Креирај/Измени и се гледа во колоната <b>Група</b> во листата. Ја користи <b>Збирна фактура по група</b> – со еден клик се креираат фактури за сите згради од групата.</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ПАРТНЕРИ ================= -->
+    <section class="help-section" id="h-partneri">
+        <h3><span class="help-num">3</span>Партнери (станари и фирми)</h3>
+
+        <details>
+            <summary>Креирање и измена на партнер</summary>
+            <div class="help-body">
+                <span class="help-path">Партнери → Креирај / Пенкало</span>
+                <p>Се внесува име, стан/единица, адреса, телефон, е-пошта, објект и <b>дејност</b>. <b>Активен од</b> одредува од кога станарот влегува во фактурите; со <b>Неактивен</b> (и датум) престанува.</p>
+                <p>Опциите <b>Пресметај…</b> (чистење на влез, управител, резервен фонд, лифт, струја, одржување сметки, административни трошоци, јавно осветлување) одредуваат кои ставки ги добива станарот. <b>Со гаража</b> – добива ставка за гаража.</p>
+                <p><b>Е-пошта</b> е потребна за праќање фактури и потсетници по е-пошта, <b>телефон</b> за SMS/Viber.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Претплата</summary>
+            <div class="help-body">
+                <p>Ако станарот има <b>претплата</b> (однапред уплатена сума) доволна за фактурата, при креирање фактурата автоматски е <b>Платено</b> (тип „Претплата“) и сумата се одзема од претплатата. Таквите фактури не се праќаат и не се печатат кога избирате „прати“.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Секој месец (збирна за фирми)</summary>
+            <div class="help-body">
+                <p>Полето <b>Секој месец (збирна за фирми)</b> се појавува само кога дејноста е <b>фирма (дејност 1)</b>. Означените фирми автоматски се прикажуваат во <b>Креирај збирна за фирми</b>.</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ПРОДУКТИ ================= -->
+    <section class="help-section" id="h-produkti">
+        <h3><span class="help-num">4</span>Продукти</h3>
+        <details>
+            <summary>Што се продукти?</summary>
+            <div class="help-body">
+                <p>Стандардни ставки (опис, данок, цена) што се користат кога зградата <b>нема свои</b> ставки. Нова зграда ги добива како почетни ставки; потоа се менуваат кај Објекти → Измени.</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= КРЕИРАЈ ФАКТУРА ================= -->
+    <section class="help-section" id="h-faktura">
+        <h3><span class="help-num">5</span>Креирај фактура</h3>
+
+        <details>
+            <summary>Збирна (по група) – фактури за повеќе згради одеднаш</summary>
+            <div class="help-body">
+                <span class="help-path">Креирај фактура → Збирна</span>
+                <ol>
+                    <li>Изберете <b>датум</b> (однапред: последниот ден од минатиот месец).</li>
+                    <li>Кликнете на коцката <b>1, 2, 3 или 4</b> – се појавуваат сите згради од групата, штиклирани.</li>
+                    <li>Десно до зградата внесете сума за <b>струја</b> – оди во „Вк.распл.“ кај „потрошена електрична енергија“ и се дели на станарите.</li>
+                    <li>Со <b>+</b> до зградата се гледаат нејзините ставки и може да се додаде <b>ново поле само за оваа фактура</b> (не се зачувува кај зградата; се брише со ×).</li>
+                    <li>Изберете <b>Креирај, зачувај и принтај</b> или <b>Креирај, зачувај и прати</b> и кликнете <b>Креирај</b>.</li>
+                </ol>
+                <p>Зградите се креираат <b>една по една</b>; под секоја пишува статусот и веднаш се презема нејзин <b>PDF</b> (пр. <span class="help-example">Илинденска 5 - 12.2026.pdf</span>). Ако PDF-от не се симне, кликнете <b>Отвори PDF ↗</b>.</p>
+                <ul>
+                    <li>На крајот од секоја ставка се додава месецот: датум 31.12.2026 → <span class="help-example">Чистење на влез за 12.2026</span>.</li>
+                    <li>Зграда што <b>веќе има фактура за тој месец се прескокнува</b>.</li>
+                    <li><b>Прати</b>: е-пошта само на неплатените што имаат е-пошта; PDF само за неплатените. Платените од претплата ниту се праќаат ниту се печатат.</li>
+                </ul>
+                <p>Долу лево, <b>Една зграда (рачно)</b> го отвора класичното креирање за една зграда.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Креирај збирна за фирми</summary>
+            <div class="help-body">
+                <span class="help-path">Креирај фактура → Креирај збирна за фирми</span>
+                <p>Се прикажуваат фирмите означени <b>Секој месец</b>. Под секоја фирма се <b>ставките од нејзината последна фактура</b> – може да се менуваат, бришат (×) или да се додаде <b>+ ново поле</b>. Промените важат само за новата фактура.</p>
+                <p>Фирми што не се „секој месец“ (пр. еднаш на 5 месеци) се додаваат со <b>пребарување</b> горе – клик на резултатот ја додава фирмата со ставките од последната фактура.</p>
+                <p>Месецот на крајот од ставките се менува со датумот. За секоја фирма се креира <b>нова фактура</b> (нов документ со нови ставки) и посебен PDF. Фирма може да има <b>повеќе фактури во ист месец</b> – нема проверка за дупликати, внимавајте да не кликнете двапати.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Поединечна (една зграда)</summary>
+            <div class="help-body">
+                <span class="help-path">Креирај фактура → Поединечна / Една зграда (рачно)</span>
+                <p>Изберете објект и датум – се вчитуваат ставките на зградата. Цените може да се сменат, а со копчето за нов ред се додава ставка само за овој месец. При избор на датум месецот автоматски се става на крајот од секоја ставка.</p>
+                <p><b>Зачувај и принтај</b> ги креира фактурите за сите активни станари и дава PDF; <b>Зачувај, прати и принтај</b> ги праќа и по е-пошта. Ако за тој месец веќе постои фактура за зградата, апликацијата предупредува.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Трошок (за објект)</summary>
+            <div class="help-body">
+                <span class="help-path">Креирај фактура → Трошок</span>
+                <p>Внесување трошок за зградата (пр. поправка) што се книжи на зградата / резервниот фонд, наместо фактура за станарите.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Поединечна за станар</summary>
+            <div class="help-body">
+                <span class="help-path">Креирај фактура → Поединечна за станар</span>
+                <p>Фактура за <b>еден</b> станар или фирма. Изберете партнер – се вчитуваат ставките на неговата зграда, кои може да се сменат или дополнат. На крајот се добива PDF (или е-пошта со „прати“).</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ПРЕСМЕТКА ================= -->
+    <section class="help-section" id="h-presmetka">
+        <h3><span class="help-num">6</span>Пресметка и ДДВ</h3>
+
+        <details>
+            <summary>Вк.распл. е СО ДДВ – не се додава ДДВ уште еднаш</summary>
+            <div class="help-body">
+                <p>Кога ставката има <b>Вк.распл.</b>, таа сума веќе е со ДДВ и само се дели на станарите:</p>
+                <p><span class="help-example">1.200 ÷ 6 станари = 200,00 по станар (Цена со ДДВ) · без ДДВ = 200 ÷ 1,18 = 169,49</span></p>
+                <p>Секој станар плаќа 200, а не 236.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Струја, лифт и гаража</summary>
+            <div class="help-body">
+                <p>Кај <b>потрошена електрична енергија</b>, <b>одржување на лифт</b> и <b>гаража</b> внесената цена се смета <b>со ДДВ</b> (18%) – ДДВ само се извлекува, не се додава. Пример: 100 → 84,75 без ДДВ + ДДВ = 100,00.</p>
+                <p>Секоја ставка се дели само на станарите што ја плаќаат (опциите „Пресметај…“ кај станарот, гаража само за тие со гаража).</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= СМЕТКИ И ПЛАЌАЊЕ ================= -->
+    <section class="help-section" id="h-smetki">
+        <h3><span class="help-num">7</span>Сметки и плаќање</h3>
+
+        <details>
+            <summary>Сметки → По документ</summary>
+            <div class="help-body">
+                <p>Листа на сите фактури со филтри по објект, месец и година. Тука се:</p>
+                <ul>
+                    <li><b>Креирај плаќање</b> – штиклирајте една или повеќе фактури и внесете тип, датум, број и опис на плаќањето.</li>
+                    <li><b>Измени плаќање</b> – промена на веќе внесено плаќање.</li>
+                    <li><b>Извади сметки</b> – изберете месец и фактури (неплатените се однапред избрани) и добивате <b>еден PDF</b> со сите.</li>
+                    <li>Преглед, измена, печатење и бришење на поединечна фактура.</li>
+                </ul>
+            </div>
+        </details>
+
+        <details>
+            <summary>Сметки → Струја</summary>
+            <div class="help-body">
+                <p>Преглед на сметките за струја по објект и период (од–до).</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Брзо плаќање на сметка (копче „Плати сметка“)</summary>
+            <div class="help-body">
+                <span class="help-path">Мени долу → Плати сметка</span>
+                <ol>
+                    <li>Внесете <b>број на фактура</b> – се бараат само <b>неплатени</b> фактури. Или пребарајте <b>партнер</b> и кликнете на една од неговите неплатени сметки (ако има само една, се избира сама).</li>
+                    <li>Автоматски се пополнува: тип <b>Каса Прими</b>, датум денес, <b>Број на уплата</b> = бројот на фактурата, <b>Опис</b> = <span class="help-example">за 10/2026 по каса прими</span> (за период Октомври 2026).</li>
+                    <li>Проверете/сменете ги полињата и кликнете <b>Зачувај плаќање</b>.</li>
+                </ol>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ОНЛАЈН УПЛАТИ ================= -->
+    <section class="help-section" id="h-online">
+        <h3><span class="help-num">8</span>Онлајн уплати (cPay)</h3>
+        <details>
+            <summary>Како се внесуваат онлајн уплатите?</summary>
+            <div class="help-body">
+                <p>Апликацијата ги чита пораките од cPay и ги прикажува уплатите со бројот на фактурата и износот. За секоја уплата:</p>
+                <ul>
+                    <li><b>Плати</b> – ја книжи фактурата како платена (исто како „Креирај плаќање“ во Сметки).</li>
+                    <li><b>Најди</b> – рачно пребарување по број ако бројот од cPay не се совпаѓа.</li>
+                    <li><b>Игнорирај</b> / <b>Врати</b> – уплатата се тргнува од листата или се враќа.</li>
+                </ul>
+                <p>Ако фактурата веќе е платена, уплатата автоматски се затвора како „Веќе платена“. Износот е без провизијата на cPay.</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= КНИЖЕЊА И КАРТИЦИ ================= -->
+    <section class="help-section" id="h-knizenja">
+        <h3><span class="help-num">9</span>Книжења и картици</h3>
+
+        <details>
+            <summary>Книжења увид</summary>
+            <div class="help-body">
+                <p>Пребарување на книжењата (побарувања и уплати) по објект, тип на сметка, статус и период од–до.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Залепи завршна</summary>
+            <div class="help-body">
+                <p>Годишен преглед на резервниот фонд (сметка 1201) за избран објект и година – збир на побарувања и уплати.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Картици</summary>
+            <div class="help-body">
+                <ul>
+                    <li><b>Картица на згради</b> и <b>Финансова картица</b> – состојба по објект.</li>
+                    <li><b>1201 Резервен фонд</b> – резервниот фонд по зграда.</li>
+                    <li><b>1200 сите станари</b> / <b>1200 сите згради</b> – побарувања и уплати од фактурите.</li>
+                    <li><b>1200</b> / <b>1201</b> – картица на поединечен станар (фактури, односно резервен фонд).</li>
+                </ul>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= AI ================= -->
+    <section class="help-section" id="h-ai">
+        <h3><span class="help-num">10</span>AI алатки</h3>
+
+        <details>
+            <summary>Прашај ја апликацијата</summary>
+            <div class="help-body">
+                <p>Поставете прашање со зборови, пр. <i>„Кои станари не платиле 3 или повеќе месеци?“</i>, <i>„Колку е вкупниот долг по објекти?“</i>, <i>„Има ли двојни уплати овој месец?“</i>. Одговорот се пресметува од податоците во апликацијата.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Потсетници за долг</summary>
+            <div class="help-body">
+                <p>Изберете објект (празно = сите) – се прават пораки за станарите со долг. Пораките може да се прегледаат и сменат, па да се пратат:</p>
+                <ul>
+                    <li><b>Е-пошта</b> – ја праќа само таа порака (ако нема е-пошта, внесете ја).</li>
+                    <li><b>SMS</b> – секогаш на латиница (поевтино).</li>
+                    <li><b>Viber</b> – ја копира пораката и го отвора разговорот, само залепете (Ctrl+V).</li>
+                </ul>
+                <p>Има пребарување на станари и страници (15 станари по страна).</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Извештај за грешки</summary>
+            <div class="help-body">
+                <p>Автоматска проверка на податоците (пр. зграда без фактура за месецот, двојни уплати, сомнителни износи), со кратко резиме. Се праќа и по е-пошта секој понеделник.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Годишен извештај</summary>
+            <div class="help-body">
+                <p>Извештај за собрание на станари: изберете објект и година, додадете белешки од управителот. Трошоците од резервниот фонд се групирани по месеци. Извештајот се зачувува и подоцна може да се менува (текст и табела), печати или брише.</p>
+            </div>
+        </details>
+    </section>
+
+    <!-- ================= ЧЕСТИ ПРОБЛЕМИ ================= -->
+    <section class="help-section" id="h-problemi">
+        <h3><span class="help-num">11</span>Чести проблеми</h3>
+
+        <details>
+            <summary>Кај збирната се симнува само еден PDF</summary>
+            <div class="help-body">
+                <p>Прелистувачот ги блокира повеќекратните преземања. Кликнете на иконката горе десно во адресната лента и изберете <b>„Секогаш дозволи повеќе преземања“</b>. Или кликнете <b>Отвори PDF ↗</b> под секоја зграда/фирма.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>„The field … must be a number“</summary>
+            <div class="help-body">
+                <p>Проверете дали во полето има букви или празни места. И запирка и точка се дозволени како децимален знак.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Зградата не се појавува во збирната</summary>
+            <div class="help-body">
+                <p>Проверете дали има поставена <b>Група</b> кај Објекти → Измени. Ако за избраниот месец веќе има фактура, зградата ќе се прескокне со порака.</p>
+            </div>
+        </details>
+
+        <details>
+            <summary>Станар не добива некоја ставка</summary>
+            <div class="help-body">
+                <p>Проверете ги опциите <b>Пресметај…</b> и <b>Со гаража</b> кај станарот, и дали е <b>Активен од</b> пред датумот на фактурата.</p>
+            </div>
+        </details>
+    </section>
+
+    <div class="help-empty" id="helpEmpty">Нема резултат за пребарувањето.</div>
 </div>
+
+<script>
+    (function () {
+        const input = document.getElementById('helpSearch');
+        const items = [...document.querySelectorAll('.help details')];
+        const sections = [...document.querySelectorAll('.help-section')];
+        const empty = document.getElementById('helpEmpty');
+        const toc = document.querySelector('.help-toc');
+
+        input.addEventListener('input', () => {
+            const q = input.value.trim().toLowerCase();
+            let shown = 0;
+
+            items.forEach(d => {
+                const match = !q || d.textContent.toLowerCase().includes(q);
+                d.hidden = !match;
+                d.open = !!q && match;
+                if (match) shown++;
+            });
+
+            sections.forEach(s => { s.hidden = !!q && !s.querySelector('details:not([hidden])'); });
+            empty.style.display = shown ? 'none' : 'block';
+            toc.hidden = !!q;
+        });
+
+        // Линк од содржината ја отвора првата ставка во делот
+        toc.addEventListener('click', e => {
+            const a = e.target.closest('a');
+            if (!a) return;
+            const first = document.querySelector(a.getAttribute('href') + ' details');
+            if (first) first.open = true;
+        });
+    })();
+</script>
