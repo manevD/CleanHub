@@ -157,6 +157,21 @@ namespace CleanHub.Helpers
         // GET CUSTOMER COUNT FOR SPECIFIC PRODUCT
         // =============================================================
 
+        /// <summary>
+        /// Број на станари на кои се дели ставката (исто како при фактура, вклучително гаража).
+        /// Се користи и кај Објекти → Измени за приказ на Вк.распл. по станар.
+        /// </summary>
+        public int CustomerCountFor(BuildingProductViewModel product)
+        {
+            if (product.ArticleNotes != null &&
+                product.ArticleNotes.Contains("гаража", StringComparison.OrdinalIgnoreCase))
+            {
+                return customers.Count(x => x.Inactive != true && !x.Hide && x.Garage);
+            }
+
+            return GetCustomerCountForProduct(product);
+        }
+
         private int GetCustomerCountForProduct(
             BuildingProductViewModel product)
         {

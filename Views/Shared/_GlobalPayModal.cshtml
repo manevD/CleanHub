@@ -53,7 +53,7 @@
                             <select id="globalPaymentType" name="PaymentType" class="form-select">
                                 @foreach (var paymentType in Enum.GetValues(typeof(PaymentType)).Cast<PaymentType>())
                                 {
-                                    <option value="@((int)paymentType)">@paymentType.GetEnumDescription()</option>
+                                    <option value="@((int)paymentType)" selected="@(paymentType == PaymentType.CashRegister)">@paymentType.GetEnumDescription()</option>
                                 }
                             </select>
                         </div>
@@ -225,6 +225,10 @@
             resultBox.innerHTML = "";
             selectedPaid = false;
             setTimeout(() => numberInput.focus(), 300);
+
+            // Тип на плаќање: однапред „Каса Прими“
+            const paymentTypeSelect = document.getElementById('globalPaymentType');
+            if (paymentTypeSelect) paymentTypeSelect.value = '@((int)PaymentType.CashRegister)';
 
             if (paymentDateInput) {
                 const today = new Date().toISOString().split('T')[0];

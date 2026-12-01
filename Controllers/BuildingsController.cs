@@ -2,6 +2,7 @@
 using CleanHub.Config;
 using CleanHub.Entities;
 using CleanHub.Extensions;
+using CleanHub.Helpers;
 using CleanHub.Infrastructure.Data;
 using CleanHub.ViewModels;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -225,6 +226,11 @@ namespace CleanHub.Controllers
             }
 
             building.BuildingProducts.AddRange(InitializeDefaultBuildingProducts());
+
+            // Број на станари по ставка (за Вк.распл. -> цена по станар), исто како при фактура
+            var calculator = new PriceCalculator((buildingEntity.Customers ?? new List<Customer>()).ToList());
+            ViewBag.ProductCustomerCounts = building.BuildingProducts.Select(p => calculator.CustomerCountFor(p)).ToList();
+            ViewBag.ActiveCustomerCount = (buildingEntity.Customers ?? new List<Customer>()).Count(x => x.Inactive != true && !x.Hide);
 
             return View(building);
         }
