@@ -22,6 +22,8 @@ public partial class Customer
 
     public bool? Inactive { get; set; }
     public bool Garage { get; set; }
+    /// <summary>Фактура секој месец (Креирај збирна за фирми – се прикажува директно)</summary>
+    public bool EveryMonth { get; set; }
     public DateOnly? InactiveDatum { get; set; }
     public DateOnly? ActiveDatum { get; set; }
     public DateOnly? SubscriptionDate { get; set; }

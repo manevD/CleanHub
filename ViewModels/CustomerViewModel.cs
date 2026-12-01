@@ -21,6 +21,8 @@ namespace CleanHub.ViewModels
 
         public string? PartnerOpis { get; set; }
         public bool Garage { get; set; }
+        /// <summary>Фактура секој месец (Креирај збирна за фирми)</summary>
+        public bool EveryMonth { get; set; }
         public bool Hide { get; set; }
 
         public string? SubscriptionDescription { get; set; }

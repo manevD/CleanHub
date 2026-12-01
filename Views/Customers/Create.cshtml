@@ -110,6 +110,13 @@
                                                 </div>
                                                 <div class="col-md-6">
                                                     <div class="form-check">
+                                                        <label>Секој месец (збирна за фирми)</label>
+                                                        <input type="checkbox" class="form-check-input" id="EveryMonth"
+                                                               name="EveryMonth" value="true" @(Model.EveryMonth == true ? "checked" : "") />
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <div class="form-check">
                                                         <label>Физичко Лице</label>
                                                         <input type="checkbox" class="form-check-input" id="PhysicalPerson"
                                                                name="PhysicalPerson" value="true" @(Model.PhysicalPerson == true ? "checked" : "") />

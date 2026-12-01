@@ -963,7 +963,8 @@ namespace CleanHub.Controllers
         }
 
         // =====================================================================
-        // КРЕИРАЈ ЗБИРНА ЗА ФИРМИ (Customers со ActivityId = 2)
+        // КРЕИРАЈ ЗБИРНА ЗА ФИРМИ (Customers со ActivityId = 1)
+        // Директно се прикажуваат фирмите со „Секој месец“ (EveryMonth); другите се додаваат со пребарување.
         // Ставките се од последната фактура на фирмата (Books од последниот Document).
         // =====================================================================
 
@@ -978,14 +979,57 @@ namespace CleanHub.Controllers
         private static string StripMonthSuffix(string? notes) =>
             System.Text.RegularExpressions.Regex.Replace(notes ?? "", @"\s\d{2}\.\d{4}$", "").Trim();
 
-        /// <summary>Фирмите (ActivityId = 2) со ставките од нивната последна фактура.</summary>
+        private const int FirmActivityId = 1;
+
+        /// <summary>Фирмите „Секој месец“ (ActivityId = 1, EveryMonth) со ставките од последната фактура.</summary>
         [HttpGet]
         public async Task<IActionResult> FirmsForInvoice()
         {
+            return Json(await BuildFirmsForInvoiceAsync(c => c.EveryMonth));
+        }
+
+        /// <summary>Една фирма (додадена од пребарувањето) со ставките од последната фактура.</summary>
+        [HttpGet]
+        public async Task<IActionResult> FirmForInvoice(int id)
+        {
+            var firm = (await BuildFirmsForInvoiceAsync(c => c.Id == id)).FirstOrDefault();
+            return firm == null ? NotFound() : Json(firm);
+        }
+
+        /// <summary>Пребарување фирми (ActivityId = 1) по име или објект – за додавање во збирната.</summary>
+        [HttpGet]
+        public async Task<IActionResult> FirmSearch(string? q)
+        {
+            q = q?.Trim();
+            if (string.IsNullOrEmpty(q) || q.Length < 2)
+                return Json(Array.Empty<object>());
+
             var firms = await _unitOfWork.Customers.Query()
                 .AsNoTracking()
-                .Where(c => c.ActivityId == 2 && c.Inactive != true)
-                .Select(c => new { c.Id, c.CustomerInfo, c.BuildingId, BuildingName = c.Building != null ? c.Building.Name : null })
+                .Where(c => c.ActivityId == FirmActivityId && c.Inactive != true &&
+                            ((c.CustomerInfo != null && c.CustomerInfo.Contains(q)) ||
+                             (c.Building != null && c.Building.Name != null && c.Building.Name.Contains(q))))
+                .OrderBy(c => c.CustomerInfo)
+                .Take(20)
+                .Select(c => new
+                {
+                    id = c.Id,
+                    name = c.CustomerInfo,
+                    building = c.Building != null ? c.Building.Name : null,
+                    everyMonth = c.EveryMonth
+                })
+                .ToListAsync();
+
+            return Json(firms);
+        }
+
+        private async Task<List<object>> BuildFirmsForInvoiceAsync(System.Linq.Expressions.Expression<Func<Customer, bool>> filter)
+        {
+            var firms = await _unitOfWork.Customers.Query()
+                .AsNoTracking()
+                .Where(c => c.ActivityId == FirmActivityId && c.Inactive != true)
+                .Where(filter)
+                .Select(c => new { c.Id, c.CustomerInfo, c.BuildingId, c.EveryMonth, BuildingName = c.Building != null ? c.Building.Name : null })
                 .ToListAsync();
 
             var firmIds = firms.Select(f => f.Id).ToList();
@@ -1031,17 +1075,17 @@ namespace CleanHub.Controllers
                         id = f.Id,
                         name = f.CustomerInfo,
                         building = f.BuildingName,
+                        everyMonth = f.EveryMonth,
                         hasBuilding = f.BuildingId.HasValue,
                         lastNumber = doc?.Number,
                         lastDate = doc?.Date?.ToString("dd.MM.yyyy"),
                         rows
                     };
                 })
-                .OrderByDescending(x => x.rows.Count > 0)
-                .ThenBy(x => x.name)
-                .ToList();
+                .OrderBy(x => x.name)
+                .ToList<object>();
 
-            return Json(result);
+            return result;
         }
 
         /// <summary>

@@ -1,5 +1,7 @@
 @*
-    Креирај збирна за фирми (Customers со ActivityId = 2).
+    Креирај збирна за фирми (Customers со ActivityId = 1).
+    Директно се прикажуваат фирмите означени „Секој месец“ (EveryMonth);
+    другите (пр. еднаш на 5 месеци) се додаваат со пребарување.
     Ставките се од последната фактура на секоја фирма (Books од последниот Document),
     може да се менуваат/додаваат – важат САМО за фактурите што се креираат.
     Се креира фирма по фирма (исто како „Поединечна за станар“), PDF посебно за секоја фирма.
@@ -12,7 +14,20 @@
 <style>
     #firmInvoiceModal .fi-label { font-size: .78rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); margin-bottom: 8px; }
     #firmInvoiceModal .fi-top { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 14px; }
-    #firmInvoiceModal .fi-top .fi-search { flex: 1 1 220px; }
+    #firmInvoiceModal .fi-top .fi-search { flex: 1 1 260px; position: relative; }
+    #firmInvoiceModal .fi-results {
+        position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; z-index: 5; max-height: 260px; overflow-y: auto;
+        background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-md, 0 8px 24px rgba(0,0,0,.12));
+    }
+    #firmInvoiceModal .fi-result { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 8px 12px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: .88rem; }
+    #firmInvoiceModal .fi-result + .fi-result { border-top: 1px solid var(--border); }
+    #firmInvoiceModal .fi-result:hover, #firmInvoiceModal .fi-result:focus { background: var(--brand-50); outline: none; }
+    #firmInvoiceModal .fi-result small { color: var(--text-3); }
+    #firmInvoiceModal .fi-result .fi-in { color: var(--success); font-weight: 650; white-space: nowrap; }
+    #firmInvoiceModal .fi-result-empty { padding: 10px 12px; color: var(--text-3); font-size: .85rem; }
+    #firmInvoiceModal .fi-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: .68rem; font-weight: 650; background: var(--brand-50); color: var(--brand); vertical-align: middle; }
+    #firmInvoiceModal .fi-firm.is-flash { animation: fiFlash 1.2s var(--ease); }
+    @@keyframes fiFlash { 0%, 40% { background: var(--brand-50); } 100% { background: transparent; } }
 
     #firmInvoiceModal .fi-list { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
     #firmInvoiceModal .fi-list-head { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: .8rem; font-weight: 650; color: var(--text-2); position: sticky; top: -1px; z-index: 2; }
@@ -82,8 +97,9 @@
                             <input type="date" id="fiDate" class="form-control form-control-sm" value="@fDefaultDate" required />
                         </div>
                         <div class="fi-search">
-                            <div class="fi-label">Пребарај фирма</div>
-                            <input type="search" id="fiSearch" class="form-control form-control-sm" placeholder="Име на фирма или објект…" autocomplete="off" />
+                            <div class="fi-label">Додади фирма (не е „Секој месец“)</div>
+                            <input type="search" id="fiSearch" class="form-control form-control-sm" placeholder="Пребарај по име на фирма или објект…" autocomplete="off" aria-controls="fiResults" />
+                            <div class="fi-results" id="fiResults" hidden></div>
                         </div>
                     </div>
 
@@ -125,6 +141,9 @@
         const submitBtn = document.getElementById('fiSubmit');
         const search = document.getElementById('fiSearch');
         const firmsUrl = '@Url.Action("FirmsForInvoice", "Documents")';
+        const firmUrl = '@Url.Action("FirmForInvoice", "Documents")';
+        const searchUrl = '@Url.Action("FirmSearch", "Documents")';
+        const results = document.getElementById('fiResults');
         const printUrl = '@Url.Action("PrintFirmInvoice", "Documents")';
         let running = false;
         let loaded = false;
@@ -171,7 +190,7 @@
         }
 
         function firmHtml(f) {
-            const checked = f.rows.length > 0 && f.hasBuilding;
+            const checked = f.hasBuilding;
             const meta = [
                 f.building ? esc(f.building) : '<span class="text-danger">нема објект</span>',
                 f.lastNumber ? `последна фактура бр. ${f.lastNumber} од ${f.lastDate}` : 'нема претходна фактура'
@@ -182,7 +201,7 @@
                     <div class="fi-head">
                         <input type="checkbox" class="form-check-input m-0 fi-check" ${checked ? 'checked' : ''} ${f.hasBuilding ? '' : 'disabled'} aria-label="${esc(f.name)}">
                         <div>
-                            <div class="fi-name">${esc(f.name)}</div>
+                            <div class="fi-name">${esc(f.name)}${f.everyMonth ? '' : '<span class="fi-badge">додадена</span>'}</div>
                             <div class="fi-meta">${meta}</div>
                             <span class="fi-status"></span>
                         </div>
@@ -236,16 +255,15 @@
                 if (!response.ok) throw new Error(response.status);
                 const firms = await response.json();
 
-                if (!firms.length) {
-                    list.innerHTML = '<div class="fi-empty">Нема фирми (дејност со ActivityId = 2).</div>';
-                    return;
-                }
-
                 list.innerHTML = `
                     <div class="fi-list-head">
                         <input type="checkbox" class="form-check-input m-0" id="fiAll" aria-label="Сите">
-                        <span>Фирми (${firms.length})</span>
-                    </div>` + firms.map(firmHtml).join('');
+                        <span>Фирми – секој месец (<span id="fiCount">${firms.length}</span>)</span>
+                    </div>` + firms.map(firmHtml).join('') +
+                    `<div class="fi-empty" id="fiNone" ${firms.length ? 'hidden' : ''}>
+                        Нема фирми означени „Секој месец“.<br>
+                        Пребарај горе и додади фирма, или означи „Секој месец“ кај Станари → Измени.
+                    </div>`;
 
                 list.querySelectorAll('.fi-firm').forEach(recalc);
                 loaded = true;
@@ -255,12 +273,89 @@
             }
         }
 
-        // Пребарување
+        // ================= ПРЕБАРУВАЊЕ И ДОДАВАЊЕ ФИРМА =================
+        let searchTimer = null;
+        let searchSeq = 0;
+
+        function closeResults() {
+            results.hidden = true;
+            results.innerHTML = '';
+        }
+
+        async function runSearch() {
+            const q = search.value.trim();
+            if (q.length < 2) { closeResults(); return; }
+
+            const seq = ++searchSeq;
+            try {
+                const response = await fetch(`${searchUrl}?q=${encodeURIComponent(q)}`, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+                const firms = await response.json();
+                if (seq !== searchSeq) return; // постар одговор
+
+                results.innerHTML = firms.length
+                    ? firms.map(f => {
+                        const inList = !!list.querySelector(`.fi-firm[data-id="${f.id}"]`);
+                        return `<button type="button" class="fi-result" data-id="${f.id}">
+                                    <span>${esc(f.name)}<br><small>${esc(f.building || 'нема објект')}${f.everyMonth ? ' · секој месец' : ''}</small></span>
+                                    ${inList ? '<span class="fi-in">✓ во листата</span>' : '<span>+ додади</span>'}
+                                </button>`;
+                    }).join('')
+                    : '<div class="fi-result-empty">Нема фирма со тоа име.</div>';
+                results.hidden = false;
+            } catch (err) {
+                results.innerHTML = '<div class="fi-result-empty">Грешка при пребарување.</div>';
+                results.hidden = false;
+            }
+        }
+
         search.addEventListener('input', () => {
-            const q = search.value.trim().toLowerCase();
-            list.querySelectorAll('.fi-firm').forEach(f => {
-                f.hidden = q && !f.dataset.search.includes(q);
-            });
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(runSearch, 250);
+        });
+
+        search.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); results.querySelector('.fi-result')?.click(); }
+            if (e.key === 'Escape' && !results.hidden) { e.stopPropagation(); closeResults(); }
+            if (e.key === 'ArrowDown') { e.preventDefault(); results.querySelector('.fi-result')?.focus(); }
+        });
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('.fi-search')) closeResults();
+        });
+
+        results.addEventListener('click', async e => {
+            const item = e.target.closest('.fi-result');
+            if (!item || running) return;
+
+            const existing = list.querySelector(`.fi-firm[data-id="${item.dataset.id}"]`);
+            closeResults();
+            search.value = '';
+
+            if (existing) {
+                existing.scrollIntoView({ block: 'center' });
+                existing.classList.remove('is-flash'); void existing.offsetWidth; existing.classList.add('is-flash');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${firmUrl}?id=${item.dataset.id}`, { headers: { 'Accept': 'application/json' } });
+                if (!response.ok) throw new Error(response.status);
+                const firm = await response.json();
+
+                const head = list.querySelector('.fi-list-head');
+                head.insertAdjacentHTML('afterend', firmHtml(firm));
+                const added = head.nextElementSibling;
+                recalc(added);
+                document.getElementById('fiNone')?.setAttribute('hidden', '');
+                const count = document.getElementById('fiCount');
+                if (count) count.textContent = list.querySelectorAll('.fi-firm').length;
+                added.scrollIntoView({ block: 'center' });
+                added.classList.add('is-flash');
+                updateSubmit();
+            } catch (err) {
+                window.alert('Фирмата не може да се вчита.');
+            }
         });
 
         list.addEventListener('change', e => {

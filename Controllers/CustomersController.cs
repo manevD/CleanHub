@@ -267,6 +267,7 @@ namespace CleanHub.Controllers
                 existingCustomer.Web = customer.Web;
                 existingCustomer.Inactive = customer.Inactive;
                 existingCustomer.Garage = customer.Garage;
+                existingCustomer.EveryMonth = customer.EveryMonth;
                 existingCustomer.InactiveDatum = customer.InactiveDatum;
                 existingCustomer.ActiveDatum = customer.ActiveDatum;
                 existingCustomer.SubscriptionDate = customer.SubscriptionDate;

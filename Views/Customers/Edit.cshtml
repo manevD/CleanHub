@@ -155,6 +155,14 @@
 
                                                 <div class="col-md-6">
                                                     <div class="form-check">
+                                                        <input type="checkbox" class="form-check-input" id="EveryMonth"
+                                                               name="EveryMonth" value="true" @(Model.EveryMonth == true ? "checked" : "") />
+                                                        <label class="form-check-label" for="EveryMonth">Секој месец (збирна за фирми)</label>
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-md-6">
+                                                    <div class="form-check">
                                                         <input type="checkbox" class="form-check-input" id="SetCost"
                                                                name="SetCost" value="true" @(Model.SetCost == true ? "checked" : "") />
                                                         <label class="form-check-label">Пресмети трошок</label>

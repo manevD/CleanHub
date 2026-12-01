@@ -302,6 +302,9 @@ namespace CleanHub.Migrations
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("EveryMonth")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("Garage")
                         .HasColumnType("bit");
 
