@@ -1,0 +1,264 @@
+@{
+    Layout = null;
+    var payUrl = (string)ViewBag.PayUrl;
+    var year = DateTime.Now.Year;
+
+    // Прозорци на зградата: L = светнат, G = зелен (свежо исчистено), . = темен
+    var windows = new[] { ".", "L", ".", "G", ".",
+                          "L", ".", ".", "L", ".",
+                          ".", "G", "L", ".", "L",
+                          "L", ".", ".", "G", ".",
+                          ".", "L", ".", ".", "L",
+                          "G", ".", "L", ".", "." };
+    var lit = 0;
+}
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Марти Хигиена – управување и одржување на згради, Струмица</title>
+    <meta name="description" content="Хигиена, управување и техничко одржување на станбени згради во Струмица. Платете ја сметката онлајн." />
+    <meta name="theme-color" content="#161b55" />
+    <link rel="icon" href="~/src/logo3.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@@400;500;600;700&family=Unbounded:wght@@600;700&display=swap&subset=cyrillic,cyrillic-ext" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip" href="#plati">Прескокни до плаќање</a>
+
+    <header class="site-header">
+        <div class="wrap">
+            <a class="brand" href="/" aria-label="Марти Хигиена – почетна">
+                <img src="~/src/logo3.png" alt="Марти Хигиена" width="105" height="42" />
+            </a>
+            <nav class="site-nav" aria-label="Главно мени">
+                <a href="#uslugi">Услуги</a>
+                <a href="#plati">Плаќање</a>
+                <a href="#kontakt">Контакт</a>
+                <a class="nav-phone" href="tel:+38978314801">078 314 801</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- ================= ГОРЕН ДЕЛ ================= -->
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="wrap">
+                <div class="hero-copy">
+                    <h1 id="hero-title">Грижа за зградата во која живеете</h1>
+                    <p class="lead">Хигиена, управување и техничко одржување на станбени и деловни згради во Струмица – со посебна сметка за секоја зграда и јасен извештај за секој денар.</p>
+                    <div class="hero-actions">
+                        <a class="btn btn-green" href="#plati">Плати сметка</a>
+                        <a class="btn btn-ghost" href="tel:+38978314801">Јави се: 078 314 801</a>
+                    </div>
+                    <p class="hero-note">Итни дефекти на вода, канализација и парно: <strong>достапни 24/7</strong></p>
+                </div>
+
+                <div class="facade" aria-hidden="true">
+                    <div class="facade-building">
+                        <div class="facade-roof"></div>
+                        <div class="facade-windows">
+                            @foreach (var w in windows)
+                            {
+                                if (w == ".")
+                                {
+                                    <span></span>
+                                }
+                                else
+                                {
+                                    <span class="@(w == "L" ? "lit" : "fresh")" style="--i: @(lit++)"></span>
+                                }
+                            }
+                        </div>
+                        <div class="facade-door"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Бранот од логото -->
+        <svg class="wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 0 H1440 V22 C1200 70 960 70 720 40 C480 10 240 10 0 52 Z" fill="#161b55" />
+            <path d="M0 58 C240 16 480 16 720 46 C960 76 1200 76 1440 30" fill="none" stroke="#5fb85a" stroke-width="5" />
+        </svg>
+
+        <!-- ================= ПЛАЌАЊЕ ================= -->
+        <section class="section pay" id="plati" aria-labelledby="pay-title">
+            <div class="wrap">
+                <div>
+                    <h2 id="pay-title">Платете ја сметката онлајн</h2>
+                    <p class="intro">Со платежна картичка, од дома, за неколку минути. Податоците ги имате на фактурата – или скенирајте го QR-кодот на неа.</p>
+                    <ol class="pay-steps">
+                        <li><strong>Внесете ја фактурата</strong><span>Број, година и износ од вашата сметка.</span></li>
+                        <li><strong>Потврдете го надоместокот</strong><span>Еднократен надоместок за онлајн плаќање по фактура.</span></li>
+                        <li><strong>Платете со картичка</strong><span>Безбедно преку cPay. Уплатата се евидентира кај нас.</span></li>
+                    </ol>
+                </div>
+
+                <form class="pay-form" id="payForm" action="@payUrl" method="get" novalidate>
+                    <div>
+                        <label for="faktura">Број на фактура</label>
+                        <input id="faktura" name="faktura" inputmode="numeric" autocomplete="off" placeholder="пр. 15995" required />
+                    </div>
+                    <div>
+                        <label for="godina">Година</label>
+                        <input id="godina" name="godina" inputmode="numeric" autocomplete="off" value="@year" required />
+                    </div>
+                    <div class="full">
+                        <label for="iznos">Износ за плаќање (ден.)</label>
+                        <input id="iznos" name="iznos" inputmode="decimal" autocomplete="off" placeholder="пр. 964" required />
+                    </div>
+                    <div class="full">
+                        <label for="email">Е-пошта</label>
+                        <input id="email" name="email" type="email" autocomplete="email" placeholder="vasata@e-posta.mk" required />
+                        <p class="hint">На неа ќе ја добиете потврдата за уплатата.</p>
+                    </div>
+                    <p class="error full" id="payError" role="alert"></p>
+                    <div class="full">
+                        <button class="btn btn-navy" type="submit">Продолжи кон плаќање</button>
+                    </div>
+                    <p class="pay-fee full">Ќе бидете префрлени на страната за плаќање на Марти Хигиена (cPay).</p>
+                </form>
+            </div>
+        </section>
+
+        <!-- ================= УСЛУГИ ================= -->
+        <section class="section services" id="uslugi" aria-labelledby="services-title">
+            <div class="wrap">
+                <h2 id="services-title">Што правиме за вашата зграда</h2>
+                <p class="intro">Лиценцирана фирма за одржување и застапување на станбени и деловни простории. Работиме за станарите – секој трошок го одобрува претставникот на зградата.</p>
+
+                <div class="service-grid">
+                    <article class="service">
+                        <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14 20h20l-3 22H17z" /><path d="M18 20v-6a6 6 0 0 1 12 0v6" /><path d="M8 12c3 0 3-3 6-3" /><path d="M36 9c1.5 2 3 2 4.5 0" />
+                        </svg>
+                        <h3>Хигиена</h3>
+                        <p>Редовно чистење на влезовите и заедничките простории со еколошки средства.</p>
+                        <ul>
+                            <li>Чистење на влезови и скалишта</li>
+                            <li>Дезинфекција</li>
+                            <li>Дезинсекција</li>
+                            <li>Дератизација</li>
+                        </ul>
+                    </article>
+
+                    <article class="service">
+                        <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="10" y="6" width="28" height="36" rx="3" /><path d="M17 16h14M17 24h14M17 32h8" />
+                        </svg>
+                        <h3>Управување</h3>
+                        <p>Ја водиме зградата како свој дом – со уредни пари и документи.</p>
+                        <ul>
+                            <li>Посебна сметка за средствата на секоја зграда</li>
+                            <li>Резервен фонд по одлука на сопствениците</li>
+                            <li>Плаќање на заедничките сметки</li>
+                            <li>Финансиски извештај на барање</li>
+                            <li>Бесплатен правен совет и договори</li>
+                            <li>Комуникација со институциите</li>
+                        </ul>
+                    </article>
+
+                    <article class="service">
+                        <svg class="service-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M29 9a8 8 0 0 0-9.5 10.5L8 31l5 5 11.5-11.5A8 8 0 0 0 35 15l-5 5-4-1-1-4z" />
+                        </svg>
+                        <h3>Техничко одржување</h3>
+                        <p>Поправки и одржување на заедничките делови на зградата.</p>
+                        <ul>
+                            <li>Итни интервенции: вода, канализација, парно</li>
+                            <li>Монтажа, реновирање и сервис на лифтови</li>
+                            <li>Санација на коси и рамни покриви со гаранција</li>
+                            <li>Одржување на дворно место по договор</li>
+                        </ul>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= ЗА СТАНАРИТЕ ================= -->
+        <section class="section urgent" aria-labelledby="urgent-title">
+            <div class="wrap">
+                <div>
+                    <h2 id="urgent-title">Дефект во зградата?</h2>
+                    <a class="urgent-call" href="tel:+38978314801">
+                        078 314 801
+                        <small>Јавете се во секое време – за вода, канализација и парно сме достапни 24/7.</small>
+                    </a>
+                </div>
+                <ul class="tenant-list" aria-label="Што добивате како станар">
+                    <li>Надзор на зградата 24 часа на ден</li>
+                    <li>План за одржување и програма за работа</li>
+                    <li>Секој трошок го одобрува претставникот на станарите</li>
+                    <li>Сметка секој месец – по е-пошта и со QR-код за плаќање</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ================= КОНТАКТ ================= -->
+        <section class="section contact" id="kontakt" aria-labelledby="contact-title">
+            <div class="wrap">
+                <h2 id="contact-title">Контакт</h2>
+                <p class="intro">Побарајте понуда за вашата зграда или прашајте нè за сметката.</p>
+                <div class="contact-grid">
+                    <div class="contact-item">
+                        <h3>Адреса</h3>
+                        <p><a href="https://www.google.com/maps/search/?api=1&query=%D0%92%D0%B0%D1%81%D0%B8%D0%BB+%D0%A1%D1%83%D1%80%D1%87%D0%B5%D0%B2+14%D0%B0+%D0%A1%D1%82%D1%80%D1%83%D0%BC%D0%B8%D1%86%D0%B0" target="_blank" rel="noopener">Васил Сурчев 14а<br />2400 Струмица</a></p>
+                    </div>
+                    <div class="contact-item">
+                        <h3>Телефон</h3>
+                        <p><a href="tel:+38978314801">+389 78 314 801</a></p>
+                    </div>
+                    <div class="contact-item">
+                        <h3>Е-пошта</h3>
+                        <p><a href="mailto:info@@martihigiena.mk">info@@martihigiena.mk</a></p>
+                    </div>
+                    <div class="contact-item">
+                        <h3>Работно време</h3>
+                        <p>Понеделник – петок: 08–16 ч.<br />Сабота: 08–13 ч.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <span>© @year Марти Хигиена, Струмица</span>
+            <a href="https://www.facebook.com/Marti-Higiena" target="_blank" rel="noopener">Facebook</a>
+        </div>
+    </footer>
+
+    <script>
+        // Плаќање: проверка на полињата, па кон страната за плаќање со пополнети податоци
+        (function () {
+            var form = document.getElementById('payForm');
+            var error = document.getElementById('payError');
+
+            form.addEventListener('submit', function (e) {
+                var faktura = form.faktura.value.trim();
+                var godina = form.godina.value.trim();
+                var iznos = form.iznos.value.trim().replace(/\s/g, '').replace(',', '.');
+                var email = form.email.value.trim();
+                var msg = '';
+
+                if (!/^\d+$/.test(faktura)) msg = 'Внесете го бројот на фактурата (само цифри).';
+                else if (!/^\d{4}$/.test(godina)) msg = 'Внесете ја годината со 4 цифри, пр. 2026.';
+                else if (!(parseFloat(iznos) > 0)) msg = 'Внесете го износот од фактурата.';
+                else if (!/^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/.test(email)) msg = 'Внесете важечка е-пошта.';
+
+                if (msg) {
+                    e.preventDefault();
+                    error.textContent = msg;
+                    return;
+                }
+                error.textContent = '';
+                form.iznos.value = String(Math.round(parseFloat(iznos)));
+            });
+        })();
+    </script>
+</body>
+</html>

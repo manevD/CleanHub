@@ -252,7 +252,8 @@ namespace CleanHub
             // ----------------------------------------------------
             app.MapControllerRoute(
                 name: "default",
-                pattern: "{controller=Buildings}/{action=Index}");
+                // „/“ = јавна почетна страна (PublicController); апликацијата е на /Buildings
+                pattern: "{controller=Public}/{action=Index}");
 
             app.MapControllerRoute(
                 name: "area",

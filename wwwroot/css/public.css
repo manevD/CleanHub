@@ -1,0 +1,233 @@
+/* =====================================================================
+   Марти Хигиена – јавна почетна страна
+   Бои од логото: тегет (ХИГИЕНА) и зелено (МАРТИ, бранот).
+   ===================================================================== */
+
+:root {
+    --navy-900: #161b55;   /* најтемно – позадина на горниот и контакт делот */
+    --navy-700: #2b3494;   /* тегет од логото */
+    --green-500: #5fb85a;  /* зелено од логото – копчиња, бранот */
+    --green-700: #2f7f33;  /* зелено за текст на бела позадина */
+    --wash: #eef6ed;       /* светло зелена – позадина на услугите */
+    --stone: #586079;      /* споредна боја на текст */
+    --ink: #1b2040;        /* основен текст */
+    --white: #ffffff;
+    --lamp: #ffd76a;       /* светнат прозорец */
+
+    --display: "Unbounded", "Golos Text", system-ui, sans-serif;
+    --body: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --wrap: 1180px;
+    --gutter: clamp(20px, 5vw, 48px);
+    --radius-s: 6px;
+    --radius-l: 18px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+body {
+    margin: 0;
+    font-family: var(--body);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--ink);
+    background: var(--white);
+}
+
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; }
+
+:focus-visible { outline: 3px solid var(--green-500); outline-offset: 3px; border-radius: 4px; }
+
+.wrap { width: 100%; max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); }
+
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 100; background: var(--white); padding: 8px 14px; border-radius: var(--radius-s); }
+.skip:focus { left: 8px; }
+
+/* ---------------- Копчиња ---------------- */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5em;
+    min-height: 48px; padding: .75em 1.4em;
+    font: 600 1rem/1.2 var(--body); text-decoration: none;
+    border: 2px solid transparent; border-radius: 999px; cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.btn-green { background: var(--green-500); color: var(--navy-900); }
+.btn-green:hover { background: #73c86e; }
+.btn-ghost { border-color: rgba(255,255,255,.45); color: var(--white); }
+.btn-ghost:hover { border-color: var(--white); background: rgba(255,255,255,.08); }
+.btn-navy { background: var(--navy-700); color: var(--white); }
+.btn-navy:hover { background: var(--navy-900); }
+
+/* ---------------- Заглавие ---------------- */
+.site-header { background: var(--navy-900); color: var(--white); }
+.site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; }
+.brand { display: inline-flex; background: var(--white); border-radius: var(--radius-s); padding: 6px 10px; }
+.brand img { height: 42px; width: auto; }
+.site-nav { display: flex; align-items: center; gap: clamp(14px, 2.6vw, 30px); }
+.site-nav a { text-decoration: none; font-weight: 500; opacity: .88; }
+.site-nav a:hover { opacity: 1; text-decoration: underline; text-underline-offset: 6px; }
+.site-nav .nav-phone { opacity: 1; font-weight: 700; white-space: nowrap; }
+
+/* ---------------- Горен дел (hero) ---------------- */
+.hero { position: relative; background: var(--navy-900); color: var(--white); overflow: hidden; }
+.hero .wrap {
+    display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+    align-items: end; gap: clamp(24px, 5vw, 72px);
+    padding-top: clamp(40px, 7vw, 96px);
+}
+.hero-copy { padding-bottom: clamp(72px, 10vw, 140px); }
+.hero h1 {
+    margin: 0 0 .5em;
+    font-family: var(--display); font-weight: 700;
+    font-size: clamp(2.1rem, 5.2vw, 4rem); line-height: 1.08; letter-spacing: -.02em;
+    max-width: 13ch;
+}
+.hero .lead { margin: 0 0 2em; font-size: clamp(1.06rem, 1.6vw, 1.25rem); color: #c9cdf0; max-width: 44ch; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-note { margin: 1.4em 0 0; font-size: .95rem; color: #aab0e0; }
+.hero-note strong { color: var(--white); }
+
+/* Зградата: прозорците се палат еднаш при вчитување */
+.facade { align-self: end; justify-self: center; width: min(100%, 420px); }
+.facade-building {
+    position: relative;
+    background: var(--navy-700);
+    border-radius: 10px 10px 0 0;
+    padding: 26px 24px 0;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.06);
+}
+.facade-roof { height: 14px; margin: 0 -10px 22px; background: #232a7d; border-radius: 4px; }
+.facade-windows { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px 16px; }
+.facade-windows span {
+    aspect-ratio: 3 / 4; border-radius: 3px;
+    background: #1d2366;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.18);
+}
+.facade-windows span.lit { background: var(--lamp); box-shadow: 0 0 18px rgba(255,215,106,.35); }
+.facade-windows span.fresh { background: var(--green-500); box-shadow: 0 0 18px rgba(95,184,90,.35); }
+.facade-door {
+    width: 74px; height: 96px; margin: 26px auto 0;
+    background: #10144a; border-radius: 37px 37px 0 0;
+    position: relative;
+}
+.facade-door::after { content: ""; position: absolute; right: 14px; top: 52%; width: 6px; height: 6px; border-radius: 50%; background: var(--lamp); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .facade-windows span.lit, .facade-windows span.fresh {
+        animation: lightUp .5s ease-out both;
+        animation-delay: calc(var(--i, 0) * 90ms + 300ms);
+    }
+    @keyframes lightUp {
+        from { background: #1d2366; box-shadow: none; }
+    }
+}
+
+/* Бранот од логото – премин кон белиот дел */
+.wave { display: block; width: 100%; height: clamp(40px, 6vw, 80px); margin-top: -1px; }
+
+/* ---------------- Наслови на делови ---------------- */
+.section { padding: clamp(56px, 8vw, 110px) 0; }
+.section h2 {
+    margin: 0 0 .6em;
+    font-family: var(--display); font-weight: 600;
+    font-size: clamp(1.6rem, 3.2vw, 2.4rem); line-height: 1.15; letter-spacing: -.015em;
+    color: var(--navy-700);
+}
+.section .intro { margin: 0 0 2.2em; color: var(--stone); max-width: 60ch; }
+
+/* ---------------- Плаќање ---------------- */
+.pay { background: var(--white); padding-top: clamp(28px, 4vw, 48px); }
+.pay .wrap { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
+.pay-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.pay-steps li { counter-increment: step; position: relative; padding: 0 0 1.3em 3.2em; }
+.pay-steps li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: -.1em;
+    width: 2.2em; height: 2.2em; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--wash); color: var(--green-700); font-weight: 700;
+}
+.pay-steps strong { display: block; color: var(--navy-900); }
+.pay-steps span { color: var(--stone); font-size: .97rem; }
+
+.pay-form {
+    background: var(--wash);
+    border-radius: var(--radius-l);
+    padding: clamp(22px, 3.5vw, 36px);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px;
+}
+.pay-form .full { grid-column: 1 / -1; }
+.pay-form label { display: block; font-weight: 600; font-size: .95rem; margin-bottom: 6px; color: var(--navy-900); }
+.pay-form input {
+    width: 100%; min-height: 50px; padding: 10px 14px;
+    font: 500 1.05rem var(--body); color: var(--ink);
+    background: var(--white); border: 2px solid #d4dfd3; border-radius: var(--radius-s);
+}
+.pay-form input:focus { border-color: var(--green-500); outline: none; box-shadow: 0 0 0 3px rgba(95,184,90,.25); }
+.pay-form .hint { font-size: .88rem; color: var(--stone); margin: 6px 0 0; }
+.pay-form .error { color: #b42318; font-size: .92rem; margin: 0; min-height: 1.2em; }
+.pay-form .btn { width: 100%; }
+.pay-fee { font-size: .9rem; color: var(--stone); margin: 0; }
+
+/* ---------------- Услуги ---------------- */
+.services { background: var(--wash); }
+.service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 48px); }
+.service h3 { margin: 0 0 .5em; font-family: var(--display); font-weight: 600; font-size: 1.2rem; color: var(--navy-900); }
+.service p { margin: 0 0 1em; color: var(--stone); }
+.service ul { margin: 0; padding: 0; list-style: none; }
+.service li { position: relative; padding: .45em 0 .45em 1.5em; border-top: 1px solid #d6e5d4; }
+.service li::before { content: ""; position: absolute; left: 0; top: 1.05em; width: .55em; height: .55em; border-radius: 50%; background: var(--green-500); }
+.service-icon { width: 46px; height: 46px; margin-bottom: 18px; color: var(--navy-700); }
+
+/* ---------------- Итно (24/7) ---------------- */
+.urgent { background: var(--white); }
+.urgent .wrap { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: clamp(24px, 5vw, 64px); align-items: center; }
+.urgent-call {
+    display: block; text-decoration: none;
+    font-family: var(--display); font-weight: 700;
+    font-size: clamp(1.8rem, 4.4vw, 3.1rem); line-height: 1.1; color: var(--navy-700);
+}
+.urgent-call:hover { color: var(--green-700); }
+.urgent-call small { display: block; font-family: var(--body); font-weight: 500; font-size: 1rem; color: var(--stone); margin-top: .5em; }
+.tenant-list { margin: 0; padding: 0; list-style: none; }
+.tenant-list li { padding: .55em 0; border-bottom: 1px solid #e3e6ef; }
+.tenant-list li:last-child { border-bottom: 0; }
+
+/* ---------------- Контакт ---------------- */
+.contact { background: var(--navy-900); color: var(--white); }
+.contact h2 { color: var(--white); }
+.contact .intro { color: #c9cdf0; }
+.contact-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.contact-item h3 { margin: 0 0 .4em; font-size: 1rem; font-weight: 600; color: var(--green-500); }
+.contact-item p { margin: 0; color: #e4e6f7; }
+.contact-item a { text-decoration: none; }
+.contact-item a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.site-footer { background: #10144a; color: #9aa0d3; font-size: .9rem; }
+.site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding-top: 20px; padding-bottom: 20px; }
+
+/* ---------------- Мобилен ---------------- */
+@media (max-width: 900px) {
+    .hero .wrap, .pay .wrap, .urgent .wrap { grid-template-columns: 1fr; }
+    .hero-copy { padding-bottom: 8px; }
+    .facade { width: min(78%, 320px); }
+    .service-grid { grid-template-columns: 1fr; }
+    .contact-grid { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+    .site-nav a:not(.nav-phone) { display: none; }
+    .brand img { height: 34px; }
+    .pay-form { grid-template-columns: 1fr; }
+    .contact-grid { grid-template-columns: 1fr; }
+    .facade { width: min(58%, 220px); }
+    .facade-building { padding: 16px 14px 0; }
+    .facade-roof { margin-bottom: 14px; }
+    .facade-windows { gap: 8px 9px; }
+    .facade-door { width: 48px; height: 62px; margin-top: 16px; }
+    .hero-actions .btn { flex: 1 1 100%; }
+}
