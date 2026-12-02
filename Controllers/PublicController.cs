@@ -19,6 +19,8 @@ namespace CleanHub.Controllers
             _payments = payments;
         }
 
+        [Route("")]
+        [Route("Public")]
         public IActionResult Index()
         {
             ViewBag.PayUrl = string.IsNullOrWhiteSpace(_payments.Value.PayUrl)

@@ -36,7 +36,8 @@ namespace CleanHub.Controllers
 
         // GET: Buildings
         [Route("Згради")]
-        [Route("")]
+        [Route("Buildings")]        // „/“ е јавната почетна страна (PublicController)
+        [Route("Buildings/Index")]
         public IActionResult Index()
         {
             var buildingsJson = HttpContext.Session.GetString("Buildings");
