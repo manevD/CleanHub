@@ -113,23 +113,35 @@
         input.dispatchEvent(new Event('blur', { bubbles: true }));
     }
 
+    // Име и Презиме / Адреса се појавуваат подоцна (~3 сек.) – ги чекаме по id.
+    // Секое поле се пополнува еднаш; ако се појави повторно (нов елемент) – пак се пополнува.
+    var byId = [
+        { id: 'imeprezime1', value: data.ime },
+        { id: 'adresa1', value: data.adresa }
+    ];
+    var filledEls = [];
+    function fillById() {
+        var done = true;
+        byId.forEach(function (f) {
+            if (!f.value) return;
+            var el = document.getElementById(f.id);
+            if (!el || el.offsetParent === null) { done = false; return; }
+            if (filledEls.indexOf(el) === -1) {
+                setValue(el, f.value);
+                filledEls.push(el);
+                log('Пополнето: ' + f.id);
+            }
+        });
+        return done;
+    }
+
     function tryFill() {
         var inputs = visibleInputs();
         if (inputs.length < 3) return false; // формата уште ја нема (страна со согласност)
 
         var found = 0, used = [];
-
-        // Полиња со познат id (Име и Презиме, Адреса) – директно
-        var byId = [
-            { id: 'imeprezime1', value: data.ime },
-            { id: 'adresa1', value: data.adresa }
-        ];
-        byId.forEach(function (f) {
-            var el = document.getElementById(f.id);
-            if (!el) return;
-            if (f.value) { setValue(el, f.value); found++; }
-            used.push(el); // да не се пополни со друга вредност подолу
-        });
+        byId.forEach(function (f) { var el = document.getElementById(f.id); if (el) used.push(el); });
+        inputs = inputs.filter(function (i) { return i.id !== 'imeprezime1' && i.id !== 'adresa1'; });
 
         var texts = document.querySelectorAll('label, p, span, div, strong, b, h3, h4, h5, h6, td, th');
 
@@ -151,12 +163,10 @@
         });
 
         // Резерва: ако натписите не се најдени – полињата по редослед
-        // (Име и Презиме, Адреса, Е-маил, Број, Година, Износ)
+        // (Е-маил, Број, Година, Износ)
         if (found < 2 && inputs.length >= 4) {
             log('Натписите не се најдени – пополнување по редослед на полињата.');
-            var order = inputs.length >= 6
-                ? [data.ime, data.adresa, data.email, data.faktura, data.godina, data.iznos]
-                : [data.email, data.faktura, data.godina, data.iznos];
+            var order = [data.email, data.faktura, data.godina, data.iznos];
             for (var k = 0; k < order.length; k++) if (order[k]) setValue(inputs[k], order[k]);
             found = order.length;
         }
@@ -179,16 +189,25 @@
         return null;
     }
 
-    var tries = 0;
+    var tries = 0, formDone = false, formAt = 0;
     var timer = setInterval(function () {
-        if (tryFill()) {
+        tries++;
+        if (!formDone && tryFill()) { formDone = true; formAt = tries; }
+        var idsDone = fillById();
+
+        // „Next“ дури кога се пополнети и Име/Адреса (или по 15 сек. чекање на нив)
+        if (formDone && (idsDone || tries - formAt > 30)) {
             clearInterval(timer);
+            if (!idsDone) log('Име/Адреса не се појавија – продолжувам без нив.');
             clear(); // пополнето – не пополнувај повторно
             if (data.email) {
                 var next = findNext();
-                if (next) { log('Кликнувам Next.'); setTimeout(function () { next.click(); }, 500); }
+                if (next) { log('Кликнувам Next.'); setTimeout(function () { next.click(); }, 700); }
             }
-        } else if (++tries > 120) {
+            // уште 10 сек. – ако полињата се појават/заменат подоцна, пак се пополнуваат
+            var extra = 0;
+            var guard = setInterval(function () { fillById(); if (++extra > 20) clearInterval(guard); }, 500);
+        } else if (tries > 120) {
             clearInterval(timer); // до 60 секунди
             log('Формата не е најдена на оваа страна.');
         }
