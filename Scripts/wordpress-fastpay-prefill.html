@@ -62,7 +62,8 @@
             t: Date.now()
         };
         save(data);
-        log('Податоците од линкот се запаметени: фактура ' + data.faktura + '-' + data.godina + ', износ ' + data.iznos);
+        log('Податоците од линкот се запаметени: фактура ' + data.faktura + '-' + data.godina + ', износ ' + data.iznos
+            + ', име: ' + (data.ime || '(нема во линкот)') + ', адреса: ' + (data.adresa || '(нема во линкот)'));
     } else {
         data = load();
         if (!data) { log('Нема запаметени податоци (отворете го линкот од фактурата).'); return; }
@@ -78,8 +79,8 @@
     }
 
     var fields = [
-        { label: 'презиме', value: data.ime },
-        { label: 'адреса', value: data.adresa },
+        { label: 'презиме', value: data.ime, id: 'imeprezime1' },
+        { label: 'адреса', value: data.adresa, id: 'adresa1' },
         { label: 'маил', value: data.email },
         { label: 'број на фактура', value: data.faktura },
         { label: 'година на фактура', value: data.godina },
@@ -104,7 +105,8 @@
     }
 
     function setValue(input, value) {
-        var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        var proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        var setter = Object.getOwnPropertyDescriptor(proto, 'value').set;
         setter.call(input, value); // работи и со React/Vue форми
         input.dispatchEvent(new Event('input', { bubbles: true }));
         input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -116,10 +118,23 @@
         if (inputs.length < 3) return false; // формата уште ја нема (страна со согласност)
 
         var found = 0, used = [];
+
+        // Полиња со познат id (Име и Презиме, Адреса) – директно
+        var byId = [
+            { id: 'imeprezime1', value: data.ime },
+            { id: 'adresa1', value: data.adresa }
+        ];
+        byId.forEach(function (f) {
+            var el = document.getElementById(f.id);
+            if (!el) return;
+            if (f.value) { setValue(el, f.value); found++; }
+            used.push(el); // да не се пополни со друга вредност подолу
+        });
+
         var texts = document.querySelectorAll('label, p, span, div, strong, b, h3, h4, h5, h6, td, th');
 
         fields.forEach(function (f) {
-            if (!f.value) return;
+            if (!f.value || (f.id && document.getElementById(f.id))) return;
             for (var i = 0; i < texts.length; i++) {
                 var el = texts[i];
                 if (el.children.length > 2) continue;
