@@ -11,12 +11,18 @@
 
   ПРОВЕРКА: F12 -> Console. Скриптата пишува пораки што почнуваат со [FastPay].
 
+  БЕЗБЕДНО ЗА ОСТАНАТИОТ САЈТ: скриптата работи САМО на страните /fastpay и /fastpay2
+  и само кога е отворена преку линкот од фактурата – за обичните посетители не прави ништо.
+
   Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура);
   ако не се најдат по натпис, се пополнуваат првите 4 видливи текст-полиња по редослед.
   Кога се пополнети (и има е-маил), скриптата сама кликнува „Next“.
 -->
 <script>
 (function () {
+    // Само на страните за плаќање (fastpay, fastpay2) – другите страни и форми не се допираат
+    if (!/\/fastpay2?\/?$/i.test(window.location.pathname)) return;
+
     var KEY = 'mhFastPay';
     var TTL = 30 * 60 * 1000; // 30 минути
     function log(msg) { try { console.log('[FastPay] ' + msg); } catch (e) { } }
@@ -137,12 +143,16 @@
         return found > 0;
     }
 
+    // „Next“: прво вистински копчиња; линк (<a>) само ако нема копче
     function findNext() {
-        var buttons = document.querySelectorAll('button, input[type=submit], input[type=button], a');
-        for (var i = 0; i < buttons.length; i++) {
-            var b = buttons[i];
-            var text = norm(b.value || b.textContent);
-            if ((text === norm('next') || text === 'следно' || text === 'продолжи') && b.offsetParent !== null && !b.disabled) return b;
+        var groups = ['button, input[type=submit], input[type=button]', 'a'];
+        for (var g = 0; g < groups.length; g++) {
+            var buttons = document.querySelectorAll(groups[g]);
+            for (var i = 0; i < buttons.length; i++) {
+                var b = buttons[i];
+                var text = norm(b.value || b.textContent);
+                if ((text === norm('next') || text === 'следно' || text === 'продолжи') && b.offsetParent !== null && !b.disabled) return b;
+            }
         }
         return null;
     }
