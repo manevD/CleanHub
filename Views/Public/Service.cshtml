@@ -1,0 +1,75 @@
+@using CleanHub.Services.Public
+@model PublicService
+@{
+    Layout = "_PublicLayout";
+    var group = ServiceCatalog.GroupOf(Model);
+    var related = ServiceCatalog.InGroup(Model.GroupKey).Where(s => s.Slug != Model.Slug).ToList();
+    ViewData["Title"] = Model.Title;
+    ViewData["Description"] = Model.Title + ": " + Model.Short + ". Марти Хигиена, Струмица.";
+}
+
+<section class="page-hero">
+    <div class="wrap page-hero-grid">
+        <div>
+            <nav class="crumbs" aria-label="Каде сте">
+                <a href="/">Почетна</a><span aria-hidden="true">/</span>
+                <a href="/uslugi#@group.Key">@group.Title</a><span aria-hidden="true">/</span>
+                <span>@Model.Title</span>
+            </nav>
+            <h1>@Model.Title</h1>
+            <p class="lead">@Model.Intro</p>
+            <div class="hero-actions">
+                <a class="btn btn-green" href="/pobaraj-ponuda?usluga=@Model.Slug">Побарај понуда</a>
+                <a class="btn btn-ghost" href="tel:+38978314801">Јави се: 078 314 801</a>
+            </div>
+        </div>
+        <svg class="page-hero-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="@Model.Icon" /></svg>
+    </div>
+</section>
+
+<section class="section detail">
+    <div class="wrap detail-grid">
+        <div>
+            <h2>Што опфаќа</h2>
+            <ul class="check-list">
+                @foreach (var item in Model.Includes)
+                {
+                    <li>@item</li>
+                }
+            </ul>
+        </div>
+        <div>
+            <h2>Како работиме</h2>
+            <ul class="plain-list">
+                @foreach (var item in Model.HowWeWork)
+                {
+                    <li>@item</li>
+                }
+            </ul>
+            @if (!string.IsNullOrEmpty(Model.Note))
+            {
+                <p class="detail-note">@Model.Note</p>
+            }
+        </div>
+    </div>
+</section>
+
+@if (related.Any())
+{
+    <section class="section related">
+        <div class="wrap">
+            <h2>Други услуги: @group.Title</h2>
+            <ul class="catalog-list">
+                @foreach (var s in related)
+                {
+                    <li>
+                        <a href="/uslugi/@s.Slug" class="catalog-item">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@s.Icon" /></svg>
+                            <span><strong>@s.Title</strong><small>@s.Short</small></span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    </section>
+}

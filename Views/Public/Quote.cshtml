@@ -1,0 +1,175 @@
+@using CleanHub.Services.Public
+@model CleanHub.ViewModels.QuoteRequestViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Побарај понуда";
+    ViewData["Description"] = "Побарајте понуда за управување, хигиена и одржување на вашата зграда во Струмица.";
+    var sent = TempData["QuoteSent"] as bool? == true;
+}
+
+<section class="page-hero">
+    <div class="wrap">
+        <nav class="crumbs" aria-label="Каде сте"><a href="/">Почетна</a><span aria-hidden="true">/</span><span>Побарај понуда</span></nav>
+        <h1>Побарај понуда</h1>
+        <p class="lead">Кажете ни нешто за зградата и ќе ви се јавиме со понуда. Полињата со * се задолжителни.</p>
+    </div>
+</section>
+
+<section class="section quote">
+    <div class="wrap quote-wrap">
+        @if (sent)
+        {
+            <div class="quote-done" role="status">
+                <h2>Барањето е пратено</h2>
+                <p>Ви благодариме. Ќе ви се јавиме во работното време – понеделник до петок 08–16 ч., сабота 08–13 ч.</p>
+                <p>Ако е итно, јавете се на <a href="tel:+38978314801">078 314 801</a>.</p>
+                <a class="btn btn-navy" href="/">Назад на почетна</a>
+            </div>
+        }
+        else
+        {
+            <form method="post" action="/pobaraj-ponuda" class="quote-form" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="FormTicks" />
+                <div class="hp" aria-hidden="true">
+                    <label for="Website">Веб-страница</label>
+                    <input asp-for="Website" tabindex="-1" autocomplete="off" />
+                </div>
+
+                <div asp-validation-summary="ModelOnly" class="form-alert" role="alert"></div>
+
+                <fieldset>
+                    <legend>Зградата</legend>
+                    <div class="field full">
+                        <label asp-for="Address">Адреса на зградата *</label>
+                        <input asp-for="Address" type="text" autocomplete="street-address" placeholder="пр. Маршал Тито 12, Струмица" />
+                        <span asp-validation-for="Address" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Floors">Број на катови *</label>
+                        <input asp-for="Floors" type="number" inputmode="numeric" min="1" />
+                        <span asp-validation-for="Floors" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Apartments">Број на станови *</label>
+                        <input asp-for="Apartments" type="number" inputmode="numeric" min="1" />
+                        <span asp-validation-for="Apartments" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="BuildingAge">Старост на зградата (години) *</label>
+                        <input asp-for="BuildingAge" type="number" inputmode="numeric" min="0" />
+                        <span asp-validation-for="BuildingAge" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="CommonArea">Површина на заеднички делови (м²) *</label>
+                        <input asp-for="CommonArea" type="text" inputmode="decimal" />
+                        <span asp-validation-for="CommonArea" class="field-error"></span>
+                    </div>
+
+                    <div class="field">
+                        <span class="label">Лифт *</span>
+                        <div class="choice-row">
+                            <label class="choice"><input type="radio" name="HasElevator" value="true" @(Model.HasElevator == true ? "checked" : "") /> <span>Да</span></label>
+                            <label class="choice"><input type="radio" name="HasElevator" value="false" @(Model.HasElevator == false ? "checked" : "") /> <span>Не</span></label>
+                        </div>
+                        <span asp-validation-for="HasElevator" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <span class="label">Деловни простории во зградата *</span>
+                        <div class="choice-row">
+                            <label class="choice"><input type="radio" name="HasBusiness" value="true" @(Model.HasBusiness == true ? "checked" : "") /> <span>Да</span></label>
+                            <label class="choice"><input type="radio" name="HasBusiness" value="false" @(Model.HasBusiness == false ? "checked" : "") /> <span>Не</span></label>
+                        </div>
+                        <span asp-validation-for="HasBusiness" class="field-error"></span>
+                    </div>
+                    <div class="field full" id="businessArea" @(Model.HasBusiness == true ? "" : "hidden")>
+                        <label asp-for="BusinessArea">Површина на деловниот простор (м²) *</label>
+                        <input asp-for="BusinessArea" type="text" inputmode="decimal" />
+                        <span asp-validation-for="BusinessArea" class="field-error"></span>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Контакт</legend>
+                    <div class="field">
+                        <label asp-for="Phone">Контакт телефон *</label>
+                        <input asp-for="Phone" type="tel" autocomplete="tel" placeholder="07X XXX XXX" />
+                        <span asp-validation-for="Phone" class="field-error"></span>
+                    </div>
+                    <div class="field">
+                        <label asp-for="Email">Е-пошта</label>
+                        <input asp-for="Email" type="email" autocomplete="email" />
+                        <span asp-validation-for="Email" class="field-error"></span>
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Сегашни месечни трошоци <span class="legend-note">ако ги знаете – за да споредите</span></legend>
+                    <div class="field third">
+                        <label asp-for="CostHygiene">Хигиена (ден.)</label>
+                        <input asp-for="CostHygiene" type="text" inputmode="decimal" />
+                    </div>
+                    <div class="field third">
+                        <label asp-for="CostElectricity">Струја (ден.)</label>
+                        <input asp-for="CostElectricity" type="text" inputmode="decimal" />
+                    </div>
+                    <div class="field third">
+                        <label asp-for="CostElevator">Лифт (ден.)</label>
+                        <input asp-for="CostElevator" type="text" inputmode="decimal" />
+                    </div>
+                </fieldset>
+
+                <fieldset>
+                    <legend>Што ве интересира <span class="legend-note">одберете една или повеќе услуги</span></legend>
+                    @foreach (var group in ServiceCatalog.Groups)
+                    {
+                        <div class="service-picks full">
+                            <p class="picks-title">@group.Title</p>
+                            <div class="picks">
+                                @foreach (var s in ServiceCatalog.InGroup(group.Key))
+                                {
+                                    <label class="pick">
+                                        <input type="checkbox" name="Services" value="@s.Slug" @(Model.Services.Contains(s.Slug) ? "checked" : "") />
+                                        <span>@s.Title</span>
+                                    </label>
+                                }
+                            </div>
+                        </div>
+                    }
+                </fieldset>
+
+                <fieldset>
+                    <legend>Дополнителни забелешки</legend>
+                    <div class="field full">
+                        <label asp-for="Notes" class="sr-only">Дополнителни забелешки</label>
+                        <textarea asp-for="Notes" rows="5" placeholder="Што е најважно за вас и за станарите?"></textarea>
+                        <span asp-validation-for="Notes" class="field-error"></span>
+                    </div>
+                </fieldset>
+
+                <div class="quote-submit">
+                    <button type="submit" class="btn btn-green">Испрати барање за понуда</button>
+                    <p>Податоците ги користиме само за да ви подготвиме понуда.</p>
+                </div>
+            </form>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            // Површина на деловниот простор – само ако има деловни простории
+            var box = document.getElementById('businessArea');
+            document.querySelectorAll('input[name="HasBusiness"]').forEach(function (r) {
+                r.addEventListener('change', function () { if (box) box.hidden = this.value !== 'true'; });
+            });
+            // Копчето не се праќа двапати
+            var form = document.querySelector('.quote-form');
+            if (form) form.addEventListener('submit', function () {
+                var b = form.querySelector('button[type=submit]');
+                setTimeout(function () { b.disabled = true; b.textContent = 'Се праќа…'; }, 0);
+            });
+        })();
+    </script>
+}

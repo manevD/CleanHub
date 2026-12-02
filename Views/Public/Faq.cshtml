@@ -1,0 +1,33 @@
+@using CleanHub.Services.Public
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Често поставувани прашања";
+    ViewData["Description"] = "Одговори на најчестите прашања за управителот на зграда, фондовите, онлајн плаќањето и дефектите.";
+    var groups = PublicFaq.Items.GroupBy(x => x.Group);
+}
+
+<section class="page-hero">
+    <div class="wrap">
+        <nav class="crumbs" aria-label="Каде сте"><a href="/">Почетна</a><span aria-hidden="true">/</span><span>Прашања</span></nav>
+        <h1>Често поставувани прашања</h1>
+        <p class="lead">Не го најдовте одговорот? Јавете се на <a href="tel:+38978314801">078 314 801</a> или пишете на <a href="mailto:info@@martihigiena.mk">info@@martihigiena.mk</a>.</p>
+    </div>
+</section>
+
+<section class="section faq">
+    <div class="wrap faq-wrap">
+        @foreach (var g in groups)
+        {
+            <div class="faq-group">
+                <h2>@g.Key</h2>
+                @foreach (var item in g)
+                {
+                    <details class="faq-item">
+                        <summary>@item.Question</summary>
+                        <p>@item.Answer</p>
+                    </details>
+                }
+            </div>
+        }
+    </div>
+</section>

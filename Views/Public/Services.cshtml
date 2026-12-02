@@ -1,0 +1,48 @@
+@using CleanHub.Services.Public
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Услуги";
+    ViewData["Description"] = "Сите услуги на Марти Хигиена: хигиена, управување со згради и техничко одржување во Струмица.";
+}
+
+<section class="page-hero">
+    <div class="wrap">
+        <nav class="crumbs" aria-label="Каде сте"><a href="/">Почетна</a><span aria-hidden="true">/</span><span>Услуги</span></nav>
+        <h1>Услуги за вашата зграда</h1>
+        <p class="lead">@ServiceCatalog.All.Length услуги во три области – од чистење на влезот до управување со парите на зградата и поправка на покривот.</p>
+    </div>
+</section>
+
+@foreach (var group in ServiceCatalog.Groups)
+{
+    <section class="section catalog" id="@group.Key" aria-labelledby="g-@group.Key">
+        <div class="wrap">
+            <div class="catalog-head">
+                <h2 id="g-@group.Key">@group.Title</h2>
+                <p>@group.Description</p>
+            </div>
+            <ul class="catalog-list">
+                @foreach (var s in ServiceCatalog.InGroup(group.Key))
+                {
+                    <li>
+                        <a href="/uslugi/@s.Slug" class="catalog-item">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@s.Icon" /></svg>
+                            <span>
+                                <strong>@s.Title</strong>
+                                <small>@s.Short</small>
+                            </span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    </section>
+}
+
+<section class="section cta-band">
+    <div class="wrap">
+        <h2>Не сте сигурни што ви треба?</h2>
+        <p>Опишете ни ја зградата и ќе ви пратиме понуда.</p>
+        <a class="btn btn-green" href="/pobaraj-ponuda">Побарај понуда</a>
+    </div>
+</section>
