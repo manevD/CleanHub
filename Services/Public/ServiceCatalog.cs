@@ -383,3 +383,30 @@ namespace CleanHub.Services.Public
         };
     }
 }
+
+namespace CleanHub.Services.Public
+{
+    /// <summary>
+    /// Фотографии за јавниот сајт: ако во wwwroot/img/uslugi/ постои слика со име на услугата
+    /// (пр. liftovi.jpg) или на групата (higiena.jpg), се прикажува неа наместо илустрацијата.
+    /// </summary>
+    public static class PublicImages
+    {
+        private static readonly string[] Extensions = { ".webp", ".jpg", ".jpeg", ".png" };
+
+        public static string? Find(Microsoft.AspNetCore.Hosting.IWebHostEnvironment env, params string?[] names)
+        {
+            foreach (var name in names)
+            {
+                if (string.IsNullOrWhiteSpace(name)) continue;
+                foreach (var ext in Extensions)
+                {
+                    var path = Path.Combine(env.WebRootPath, "img", "uslugi", name + ext);
+                    if (File.Exists(path))
+                        return $"/img/uslugi/{name}{ext}";
+                }
+            }
+            return null;
+        }
+    }
+}

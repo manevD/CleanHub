@@ -1,0 +1,22 @@
+@* Фотографија (ако постои во wwwroot/img/uslugi) или илустрација на групата *@
+@model (string GroupKey, string? Slug, string Alt)
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
+@{
+    var photo = CleanHub.Services.Public.PublicImages.Find(Env, Model.Slug, Model.GroupKey);
+}
+@if (photo != null)
+{
+    <img class="photo" src="@photo" alt="@Model.Alt" loading="lazy" />
+}
+else if (Model.GroupKey == "higiena")
+{
+    <partial name="_IlluHygiene" />
+}
+else if (Model.GroupKey == "upravuvanje")
+{
+    <partial name="_IlluManagement" />
+}
+else
+{
+    <partial name="_IlluTechnical" />
+}

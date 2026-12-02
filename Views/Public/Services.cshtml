@@ -16,7 +16,11 @@
 @foreach (var group in ServiceCatalog.Groups)
 {
     <section class="section catalog" id="@group.Key" aria-labelledby="g-@group.Key">
-        <div class="wrap">
+        <div class="wrap catalog-grid">
+            <div class="catalog-visual">
+                <partial name="_ServiceVisual" model="(group.Key, (string?)null, group.Title)" />
+            </div>
+            <div>
             <div class="catalog-head">
                 <h2 id="g-@group.Key">@group.Title</h2>
                 <p>@group.Description</p>
@@ -35,6 +39,7 @@
                     </li>
                 }
             </ul>
+            </div>
         </div>
     </section>
 }

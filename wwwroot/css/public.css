@@ -65,8 +65,8 @@ a { color: inherit; }
 /* ---------------- Заглавие и мени ---------------- */
 .site-header { position: sticky; top: 0; z-index: 50; background: var(--navy-900); color: var(--white); }
 .header-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; }
-.brand { display: inline-flex; flex: none; background: var(--white); border-radius: var(--radius-s); padding: 6px 10px; }
-.brand img { height: 42px; width: auto; }
+.brand { display: inline-flex; flex: none; }
+.brand img { height: 54px; width: auto; }
 
 .site-nav { display: flex; align-items: center; gap: clamp(10px, 1.8vw, 26px); }
 .nav-link {
@@ -394,6 +394,39 @@ body.no-scroll { overflow: hidden; }
 .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ---------------- Илустрации и фотографии ---------------- */
+.illu, .photo { display: block; width: 100%; height: auto; border-radius: 28px; }
+.illu { overflow: hidden; }
+/* На светло-зелена позадина – илустрацијата со бела подлога */
+.services .illu-bg, .related .illu-bg, .cta-band .illu-bg { fill: var(--white); }
+.photo { aspect-ratio: 4 / 3; object-fit: cover; }
+
+.pay-illu { max-width: 420px; margin: 0 0 28px; }
+
+.feature-rows { display: grid; gap: clamp(36px, 6vw, 72px); }
+.feature-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: center; }
+.feature-row:nth-child(even) .feature-visual { order: 2; }
+.feature-visual { max-width: 520px; }
+.feature-row:nth-child(even) .feature-visual { justify-self: end; }
+.feature-copy h3 { margin: 0 0 .3em; font-family: var(--display); font-weight: 600; font-size: clamp(1.3rem, 2.4vw, 1.7rem); color: var(--navy-900); }
+.feature-copy > p { margin: 0 0 1em; color: var(--stone); }
+
+.page-hero-visual { position: relative; width: clamp(260px, 32vw, 420px); }
+.page-hero-visual .illu, .page-hero-visual .photo { box-shadow: 0 24px 48px -16px rgba(0,0,0,.45); }
+.visual-badge {
+    position: absolute; left: -18px; bottom: -18px;
+    width: 76px; height: 76px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--green-500); border: 5px solid var(--navy-900);
+}
+.visual-badge svg { width: 34px; height: 34px; fill: none; stroke: var(--navy-900); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.catalog-grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: clamp(24px, 5vw, 56px); align-items: start; }
+.catalog-grid .catalog-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog-visual { position: sticky; top: 100px; }
+
+.footer-logo { width: 129px; height: auto; margin-bottom: 12px; }
+
 /* ---------------- Мобилен ---------------- */
 @media (max-width: 980px) {
     .menu-toggle { display: inline-flex; }
@@ -418,6 +451,10 @@ body.no-scroll { overflow: hidden; }
 
     .hero .wrap, .pay .wrap, .urgent .wrap, .detail-grid, .page-hero-grid { grid-template-columns: 1fr; }
     .page-hero-icon { display: none; }
+    .page-hero-visual { width: min(100%, 380px); margin: 8px 0 18px 18px; }
+    .feature-row, .catalog-grid { grid-template-columns: 1fr; }
+    .feature-row:nth-child(even) .feature-visual { order: 0; justify-self: start; }
+    .feature-visual, .catalog-visual { max-width: 420px; position: static; }
     .hero-copy { padding-bottom: 8px; }
     .facade { width: min(78%, 320px); }
     .service-grid, .catalog-list { grid-template-columns: 1fr 1fr; }
@@ -426,10 +463,10 @@ body.no-scroll { overflow: hidden; }
 }
 
 @media (max-width: 640px) {
-    .brand img { height: 34px; }
+    .brand img { height: 38px; }
     .menu-toggle-text { display: none; }
     .pay-form { grid-template-columns: 1fr; }
-    .service-grid, .catalog-list, .contact-grid, .footer-grid { grid-template-columns: 1fr; }
+    .service-grid, .catalog-list, .catalog-grid .catalog-list, .contact-grid, .footer-grid { grid-template-columns: 1fr; }
     .facade { width: min(58%, 220px); }
     .facade-building { padding: 16px 14px 0; }
     .facade-roof { margin-bottom: 14px; }

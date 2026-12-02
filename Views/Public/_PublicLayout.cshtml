@@ -18,7 +18,7 @@
     <title>@(string.IsNullOrEmpty(title) ? "Марти Хигиена – управување и одржување на згради, Струмица" : title + " – Марти Хигиена")</title>
     <meta name="description" content="@description" />
     <meta name="theme-color" content="#161b55" />
-    <link rel="icon" href="~/src/logo3.png" />
+    <link rel="icon" href="~/img/public/logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@@400;500;600;700&family=Unbounded:wght@@600;700&display=swap&subset=cyrillic,cyrillic-ext" rel="stylesheet" />
@@ -30,7 +30,7 @@
     <header class="site-header" id="siteHeader">
         <div class="wrap header-bar">
             <a class="brand" href="/" aria-label="Марти Хигиена – почетна">
-                <img src="~/src/logo3.png" alt="Марти Хигиена" width="105" height="42" />
+                <img src="~/img/public/logo-light.png" alt="Марти Хигиена" width="116" height="54" />
             </a>
 
             <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="siteNav" id="menuToggle">
@@ -117,7 +117,7 @@
     <footer class="site-footer">
         <div class="wrap footer-grid">
             <div>
-                <p class="footer-title">Марти Хигиена</p>
+                <img class="footer-logo" src="~/img/public/logo-light.png" alt="Марти Хигиена" width="129" height="60" loading="lazy" />
                 <p>Хигиена, управување и техничко одржување на станбени и деловни згради во Струмица.</p>
             </div>
             @foreach (var group in ServiceCatalog.Groups)

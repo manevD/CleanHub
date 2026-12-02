@@ -23,7 +23,10 @@
                 <a class="btn btn-ghost" href="tel:+38978314801">Јави се: 078 314 801</a>
             </div>
         </div>
-        <svg class="page-hero-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="@Model.Icon" /></svg>
+        <div class="page-hero-visual">
+            <partial name="_ServiceVisual" model="(Model.GroupKey, (string?)Model.Slug, Model.Title)" />
+            <span class="visual-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="@Model.Icon" /></svg></span>
+        </div>
     </div>
 </section>
 

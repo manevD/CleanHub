@@ -60,6 +60,7 @@
                 <div>
                     <h2 id="pay-title">Платете ја сметката онлајн</h2>
                     <p class="intro">Со платежна картичка, од дома, за неколку минути. Податоците ги имате на фактурата – или скенирајте го QR-кодот на неа.</p>
+                    <div class="pay-illu"><partial name="_IlluPay" /></div>
                     <ol class="pay-steps">
                         <li><strong>Внесете ја фактурата</strong><span>Број, година и износ од вашата сметка.</span></li>
                         <li><strong>Потврдете го надоместокот</strong><span>Еднократен надоместок за онлајн плаќање по фактура.</span></li>
@@ -100,18 +101,23 @@
                 <h2 id="services-title">Што правиме за вашата зграда</h2>
                 <p class="intro">Лиценцирана фирма за одржување и застапување на станбени и деловни простории. Работиме за станарите – секој трошок го одобрува претставникот на зградата.</p>
 
-                <div class="service-grid">
+                <div class="feature-rows">
                     @foreach (var group in CleanHub.Services.Public.ServiceCatalog.Groups)
                     {
-                        <article class="service">
-                            <h3>@group.Title</h3>
-                            <p>@group.Description</p>
-                            <ul class="service-links">
-                                @foreach (var svc in CleanHub.Services.Public.ServiceCatalog.InGroup(group.Key))
-                                {
-                                    <li><a href="/uslugi/@svc.Slug">@svc.Title</a></li>
-                                }
-                            </ul>
+                        <article class="feature-row">
+                            <div class="feature-visual">
+                                <partial name="_ServiceVisual" model="(group.Key, (string?)null, group.Title)" />
+                            </div>
+                            <div class="feature-copy">
+                                <h3>@group.Title</h3>
+                                <p>@group.Description</p>
+                                <ul class="service-links">
+                                    @foreach (var svc in CleanHub.Services.Public.ServiceCatalog.InGroup(group.Key))
+                                    {
+                                        <li><a href="/uslugi/@svc.Slug">@svc.Title</a></li>
+                                    }
+                                </ul>
+                            </div>
                         </article>
                     }
                 </div>
