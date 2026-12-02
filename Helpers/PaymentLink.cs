@@ -6,7 +6,7 @@ namespace CleanHub.Helpers
 {
     /// <summary>
     /// Линк и QR-код за онлајн плаќање на фактура (страната „Плати сега“ на martihigiena.mk).
-    /// Линкот ги пополнува полињата: ?faktura=15995&amp;godina=2026&amp;iznos=964&amp;email=...
+    /// Линкот ги пополнува полињата: ?faktura=15995&amp;godina=2026&amp;iznos=964&amp;ime=...&amp;adresa=...&amp;email=...
     /// Уплатата од cPay потоа сама се препознава во „Онлајн уплати“ (Faktura: 15995-2026).
     /// </summary>
     public static class PaymentLink
@@ -29,6 +29,17 @@ namespace CleanHub.Helpers
                 "godina=" + document.Date.Value.Year,
                 "iznos=" + amount
             };
+
+            // Име и презиме (CustomerInfo) и адреса (Adress; ако ја нема – името на зградата)
+            var name = document.Customer?.CustomerInfo;
+            if (!string.IsNullOrWhiteSpace(name))
+                query.Add("ime=" + Uri.EscapeDataString(name.Trim()));
+
+            var address = document.Customer?.Adress;
+            if (string.IsNullOrWhiteSpace(address))
+                address = document.Customer?.Building?.Name;
+            if (!string.IsNullOrWhiteSpace(address))
+                query.Add("adresa=" + Uri.EscapeDataString(address.Trim()));
 
             var email = document.Customer?.Email;
             if (!string.IsNullOrWhiteSpace(email))

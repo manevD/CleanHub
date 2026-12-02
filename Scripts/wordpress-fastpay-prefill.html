@@ -1,6 +1,6 @@
 <!--
   martihigiena.mk – автоматско пополнување на формата за плаќање од линкот (QR-кодот на фактурата):
-    https://martihigiena.mk/fastpay/?faktura=15995&godina=2026&iznos=964&email=stanar@primer.mk
+    https://martihigiena.mk/fastpay/?faktura=15995&godina=2026&iznos=964&ime=Петар%20Петров&adresa=Партизанска%2012&email=stanar@primer.mk
 
   Тек: /fastpay/ (надоместок + „СЕ СОГЛАСУВАМ“ – станарот кликнува сам) -> /fastpay2 (формата).
   fastpay2 не може да се отвори директно (враќа на почетна), затоа линкот води на /fastpay/,
@@ -14,8 +14,8 @@
   БЕЗБЕДНО ЗА ОСТАНАТИОТ САЈТ: скриптата работи САМО на страните /fastpay и /fastpay2
   и само кога е отворена преку линкот од фактурата – за обичните посетители не прави ништо.
 
-  Полињата се наоѓаат по натписот (Е-маил, Број на Фактура, Година на Фактура, Износ на Фактура);
-  ако не се најдат по натпис, се пополнуваат првите 4 видливи текст-полиња по редослед.
+  Полињата се наоѓаат по натписот (Име и Презиме, Адреса, Е-маил, Број на Фактура, Година на Фактура,
+  Износ на Фактура); ако не се најдат по натпис, се пополнуваат видливите текст-полиња по редослед.
   Кога се пополнети (и има е-маил), скриптата сама кликнува „Next“.
 -->
 <script>
@@ -53,6 +53,8 @@
 
     if (params.get('faktura')) {
         data = {
+            ime: params.get('ime') || '',
+            adresa: params.get('adresa') || '',
             email: params.get('email') || '',
             faktura: params.get('faktura') || '',
             godina: params.get('godina') || '',
@@ -76,6 +78,8 @@
     }
 
     var fields = [
+        { label: 'презиме', value: data.ime },
+        { label: 'адреса', value: data.adresa },
         { label: 'маил', value: data.email },
         { label: 'број на фактура', value: data.faktura },
         { label: 'година на фактура', value: data.godina },
@@ -131,12 +135,15 @@
             }
         });
 
-        // Резерва: ако натписите не се најдени – првите 4 видливи полиња по редослед
+        // Резерва: ако натписите не се најдени – полињата по редослед
+        // (Име и Презиме, Адреса, Е-маил, Број, Година, Износ)
         if (found < 2 && inputs.length >= 4) {
             log('Натписите не се најдени – пополнување по редослед на полињата.');
-            var order = [data.email, data.faktura, data.godina, data.iznos];
-            for (var k = 0; k < 4; k++) if (order[k]) setValue(inputs[k], order[k]);
-            found = 4;
+            var order = inputs.length >= 6
+                ? [data.ime, data.adresa, data.email, data.faktura, data.godina, data.iznos]
+                : [data.email, data.faktura, data.godina, data.iznos];
+            for (var k = 0; k < order.length; k++) if (order[k]) setValue(inputs[k], order[k]);
+            found = order.length;
         }
 
         if (found > 0) log('Пополнети полиња: ' + found);
