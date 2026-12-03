@@ -1,58 +1,53 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Env
 @{
     Layout = "_PublicLayout";
     var payUrl = (string)ViewBag.PayUrl;
     var year = DateTime.Now.Year;
 
-    // Прозорци на зградата: L = светнат, G = зелен (свежо исчистено), . = темен
-    var windows = new[] { ".", "L", ".", "G", ".",
-                          "L", ".", ".", "L", ".",
-                          ".", "G", "L", ".", "L",
-                          "L", ".", ".", "G", ".",
-                          ".", "L", ".", ".", "L",
-                          "G", ".", "L", ".", "." };
-    var lit = 0;
+    // Насловна фотографија: ставете wwwroot/img/uslugi/naslovna.jpg – инаку илустрација
+    var coverPhoto = CleanHub.Services.Public.PublicImages.Find(Env, "naslovna");
 }
 
-        <!-- ================= ГОРЕН ДЕЛ ================= -->
-        <section class="hero" aria-labelledby="hero-title">
-            <div class="wrap">
-                <div class="hero-copy">
-                    <h1 id="hero-title">Грижа за зградата во која живеете</h1>
+        <!-- ================= НАСЛОВНА ================= -->
+        <section class="cover" aria-labelledby="hero-title">
+            <div class="cover-media">
+                @if (coverPhoto != null)
+                {
+                    <img src="@coverPhoto" alt="Хигиеничарки на Марти Хигиена чистат влез на зграда" fetchpriority="high" />
+                }
+                else
+                {
+                    <partial name="_HeroScene" />
+                }
+            </div>
+
+            <div class="wrap cover-inner">
+                <div class="cover-copy">
+                    <h1 id="hero-title">Чист влез.<br />Мирни станари.</h1>
                     <p class="lead">Хигиена, управување и техничко одржување на станбени и деловни згради во Струмица – со посебна сметка за секоја зграда и јасен извештај за секој денар.</p>
                     <div class="hero-actions">
                         <a class="btn btn-green" href="#plati">Плати сметка</a>
-                        <a class="btn btn-ghost" href="tel:+38978314801">Јави се: 078 314 801</a>
+                        <a class="btn btn-outline" href="/pobaraj-ponuda">Побарај понуда</a>
                     </div>
-                    <p class="hero-note">Итни дефекти на вода, канализација и парно: <strong>достапни 24/7</strong></p>
-                </div>
-
-                <div class="facade" aria-hidden="true">
-                    <div class="facade-building">
-                        <div class="facade-roof"></div>
-                        <div class="facade-windows">
-                            @foreach (var w in windows)
-                            {
-                                if (w == ".")
-                                {
-                                    <span></span>
-                                }
-                                else
-                                {
-                                    <span class="@(w == "L" ? "lit" : "fresh")" style="--i: @(lit++)"></span>
-                                }
-                            }
-                        </div>
-                        <div class="facade-door"></div>
-                    </div>
+                    <ul class="cover-facts">
+                        <li>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
+                            <span><strong>24/7 за дефекти</strong>вода, канализација, парно</span>
+                        </li>
+                        <li>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2v2h-2zM18 14h2v2h-2z" /></svg>
+                            <span><strong>Сметка со QR-код</strong>платете онлајн за минута</span>
+                        </li>
+                    </ul>
                 </div>
             </div>
-        </section>
 
-        <!-- Бранот од логото -->
-        <svg class="wave" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 0 H1440 V22 C1200 70 960 70 720 40 C480 10 240 10 0 52 Z" fill="#161b55" />
-            <path d="M0 58 C240 16 480 16 720 46 C960 76 1200 76 1440 30" fill="none" stroke="#5fb85a" stroke-width="5" />
-        </svg>
+            <!-- Бранот од логото -->
+            <svg class="cover-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 60 V34 C240 4 480 4 720 30 C960 56 1200 56 1440 22 V60 Z" fill="#ffffff" />
+                <path d="M0 34 C240 4 480 4 720 30 C960 56 1200 56 1440 22" fill="none" stroke="#5fb85a" stroke-width="4" />
+            </svg>
+        </section>
 
         <!-- ================= ПЛАЌАЊЕ ================= -->
         <section class="section pay" id="plati" aria-labelledby="pay-title">

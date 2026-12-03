@@ -1,0 +1,182 @@
+@* Насловна сцена: две хигиеничарки во влезот на зграда – едната брише под, другата чисти стакло.
+   Се користи кога нема фотографија wwwroot/img/uslugi/naslovna.jpg *@
+<svg class="hero-scene" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="Две хигиеничарки на Марти Хигиена чистат влез на зграда">
+    <defs>
+        <linearGradient id="hsWall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f4f9f3" />
+            <stop offset="1" stop-color="#e4f0e2" />
+        </linearGradient>
+        <linearGradient id="hsFloor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#e9edf5" />
+            <stop offset="1" stop-color="#f8f9fc" />
+        </linearGradient>
+        <linearGradient id="hsGlass" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#d9eaf7" />
+            <stop offset="1" stop-color="#f2f8fd" />
+        </linearGradient>
+        <radialGradient id="hsShine" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".95" />
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+        </radialGradient>
+        <clipPath id="hsWindow"><rect x="1150" y="110" width="400" height="450" rx="6" /></clipPath>
+    </defs>
+
+    <!-- Ѕид и под -->
+    <rect width="1600" height="620" fill="url(#hsWall)" />
+    <rect y="620" width="1600" height="280" fill="url(#hsFloor)" />
+    <rect y="604" width="1600" height="16" fill="#d3e3d0" />
+    <g stroke="#dbe1ec" stroke-width="2">
+        <path d="M0 662 H1600 M0 722 H1600 M0 800 H1600" />
+        <path d="M820 620 L700 900 M960 620 L960 900 M1100 620 L1230 900 M1240 620 L1500 900 M1380 620 L1600 830 M680 620 L440 900 M540 620 L180 900" />
+    </g>
+
+    <!-- Прозорец со градот (зградите од логото) -->
+    <g clip-path="url(#hsWindow)">
+        <rect x="1150" y="110" width="400" height="450" fill="url(#hsGlass)" />
+        <g fill="none" stroke="#5fb85a" stroke-width="5" opacity=".55">
+            <rect x="1185" y="250" width="90" height="330" />
+            <path d="M1205 280 h50 M1205 320 h50 M1205 360 h50 M1205 400 h50 M1205 440 h50 M1205 480 h50" />
+            <rect x="1300" y="190" width="110" height="400" />
+            <path d="M1320 225 h70 M1320 265 h70 M1320 305 h70 M1320 345 h70 M1320 385 h70 M1320 425 h70 M1320 465 h70" />
+            <rect x="1435" y="300" width="90" height="280" />
+            <path d="M1455 335 h50 M1455 375 h50 M1455 415 h50 M1455 455 h50" />
+        </g>
+        <!-- рефлексии на стаклото -->
+        <path d="M1150 330 L1330 110 H1380 L1150 390 Z M1150 430 L1420 110 H1440 L1150 455 Z" fill="#ffffff" opacity=".55" />
+        <!-- исчистено (каде што брише) -->
+        <circle cx="1462" cy="318" r="74" fill="url(#hsShine)" />
+        <g fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity=".9">
+            <path class="hs-swipe" d="M1405 290 q55 -40 110 0" />
+            <path class="hs-swipe" d="M1400 330 q62 -42 124 0" />
+            <path class="hs-swipe" d="M1410 368 q50 -34 100 0" />
+        </g>
+    </g>
+    <rect x="1150" y="110" width="400" height="450" rx="6" fill="none" stroke="#2b3494" stroke-width="12" />
+    <path d="M1350 110 V560" stroke="#2b3494" stroke-width="8" />
+    <rect x="1132" y="556" width="436" height="18" rx="4" fill="#2b3494" />
+
+    <!-- Огласна табла на влезот -->
+    <g transform="translate(870 228)">
+        <rect width="190" height="140" rx="10" fill="#ffffff" stroke="#2b3494" stroke-width="7" />
+        <rect x="18" y="20" width="70" height="46" rx="3" fill="#eef6ed" stroke="#5fb85a" stroke-width="3" />
+        <path d="M28 34 h50 M28 46 h36" stroke="#5fb85a" stroke-width="4" stroke-linecap="round" />
+        <rect x="102" y="18" width="70" height="86" rx="3" fill="#f3f4fb" stroke="#2b3494" stroke-width="3" />
+        <path d="M112 34 h50 M112 48 h50 M112 62 h34" stroke="#2b3494" stroke-width="4" stroke-linecap="round" opacity=".6" />
+        <rect x="118" y="76" width="22" height="22" fill="#2b3494" opacity=".8" />
+        <rect x="18" y="80" width="70" height="40" rx="3" fill="#fff6d8" stroke="#e6b93e" stroke-width="3" />
+        <circle cx="53" cy="20" r="5" fill="#5fb85a" /><circle cx="137" cy="18" r="5" fill="#e4572e" />
+    </g>
+
+    <!-- Цвеќе во саксија -->
+    <g transform="translate(700 470)">
+        <path d="M40 60 C10 10 20 -40 46 -70 C52 -30 56 10 40 60Z" fill="#5fb85a" />
+        <path d="M44 60 C70 20 100 0 120 -10 C110 30 80 55 44 60Z" fill="#4ea24a" />
+        <path d="M38 60 C20 30 -10 20 -30 22 C-14 48 10 62 38 60Z" fill="#79c874" />
+        <path d="M0 60 H86 L76 140 H10 Z" fill="#2b3494" />
+        <rect x="-4" y="54" width="94" height="14" rx="5" fill="#161b55" />
+    </g>
+
+    <!-- Сенки на подот -->
+    <ellipse cx="1012" cy="858" rx="120" ry="16" fill="#161b55" opacity=".10" />
+    <ellipse cx="1335" cy="768" rx="90" ry="12" fill="#161b55" opacity=".10" />
+    <ellipse cx="1156" cy="862" rx="70" ry="10" fill="#161b55" opacity=".08" />
+
+    <!-- Мокар, сјаен под -->
+    <ellipse cx="760" cy="862" rx="150" ry="20" fill="#ffffff" opacity=".9" />
+    <path d="M650 858 q50 -14 100 0 M720 872 q60 -12 120 0" fill="none" stroke="#bcd7ef" stroke-width="4" stroke-linecap="round" />
+
+    <!-- Кофа (како во логото) -->
+    <g transform="translate(1110 770)">
+        <path d="M0 0 H92 L82 90 H10 Z" fill="#ffffff" stroke="#2b3494" stroke-width="7" stroke-linejoin="round" />
+        <ellipse cx="46" cy="4" rx="44" ry="9" fill="#bcd7ef" stroke="#2b3494" stroke-width="6" />
+        <path d="M6 10 C20 -50 72 -50 86 10" fill="none" stroke="#2b3494" stroke-width="5" />
+        <path d="M14 40 H78" stroke="#5fb85a" stroke-width="7" />
+        <circle cx="30" cy="-18" r="8" fill="#ffffff" stroke="#bcd7ef" stroke-width="3" />
+        <circle cx="52" cy="-30" r="5" fill="#ffffff" stroke="#bcd7ef" stroke-width="3" />
+    </g>
+
+    <!-- ===== Хигиеничарка 1 – брише под ===== -->
+    <g>
+
+        <!-- глава на џогерот -->
+        <path d="M700 850 H860 L850 872 H710 Z" fill="#5fb85a" />
+        <path d="M716 872 v8 M740 872 v8 M764 872 v8 M788 872 v8 M812 872 v8 M836 872 v8" stroke="#4ea24a" stroke-width="6" stroke-linecap="round" />
+        <rect x="770" y="836" width="22" height="18" rx="4" fill="#2b3494" />
+        <!-- нозе -->
+        <path d="M1000 640 L978 840" stroke="#2b3494" stroke-width="34" stroke-linecap="round" />
+        <path d="M1040 640 L1066 838" stroke="#232a7d" stroke-width="34" stroke-linecap="round" />
+        <path d="M948 848 h44 a10 10 0 0 0 -4 -18 h-30 a14 14 0 0 0 -10 18z" fill="#161b55" />
+        <path d="M1052 846 h44 a10 10 0 0 0 -4 -18 h-30 a14 14 0 0 0 -10 18z" fill="#161b55" />
+
+        <!-- задна рака -->
+        <path d="M1046 500 Q1012 556 966 572" fill="none" stroke="#4ea24a" stroke-width="26" stroke-linecap="round" />
+
+        <!-- тело (униформа) -->
+        <path d="M986 486 Q1020 470 1052 486 L1068 650 Q1020 668 976 650 Z" fill="#5fb85a" />
+        <path d="M994 652 L992 540 Q1022 560 1052 540 L1060 652 Q1024 664 994 652Z" fill="#4ea24a" opacity=".55" />
+        <path d="M1004 486 L1020 512 L1036 484" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" />
+        <rect x="1032" y="560" width="22" height="18" rx="3" fill="#ffffff" opacity=".9" />
+
+        <!-- врат и глава -->
+        <rect x="1008" y="458" width="20" height="30" rx="8" fill="#d99c76" />
+        <circle cx="1014" cy="440" r="31" fill="#e2a982" />
+        <path d="M985 440 C980 400 1020 392 1044 410 C1054 420 1052 444 1044 456 C1040 430 1020 424 1000 430 C994 434 990 438 985 440Z" fill="#3b2a24" />
+        <circle cx="1052" cy="414" r="17" fill="#3b2a24" />
+        <path d="M1036 404 q12 -6 24 4" fill="none" stroke="#5fb85a" stroke-width="5" stroke-linecap="round" />
+        <circle cx="993" cy="442" r="3" fill="#3b2a24" />
+        <path d="M985 456 q6 4 12 1" fill="none" stroke="#b8775a" stroke-width="3" stroke-linecap="round" />
+
+        <!-- дршка на џогерот (пред телото) -->
+        <path d="M1010 492 L780 858" stroke="#8a6a4a" stroke-width="10" stroke-linecap="round" />
+        <circle cx="962" cy="570" r="13" fill="#e2a982" />
+
+        <!-- предна рака -->
+        <path d="M1000 500 Q986 580 936 614" fill="none" stroke="#5fb85a" stroke-width="27" stroke-linecap="round" />
+        <circle cx="930" cy="618" r="14" fill="#e2a982" />
+    </g>
+
+    <!-- ===== Хигиеничарка 2 – чисти стакло ===== -->
+    <g>
+        <!-- нозе -->
+        <path d="M1316 600 L1310 752" stroke="#232a7d" stroke-width="28" stroke-linecap="round" />
+        <path d="M1352 600 L1364 750" stroke="#2b3494" stroke-width="28" stroke-linecap="round" />
+        <path d="M1296 760 h40 a9 9 0 0 0 -4 -16 h-26 a12 12 0 0 0 -10 16z" fill="#161b55" />
+        <path d="M1352 758 h40 a9 9 0 0 0 -4 -16 h-26 a12 12 0 0 0 -10 16z" fill="#161b55" />
+
+        <!-- тело -->
+        <path d="M1306 466 Q1334 452 1362 466 L1374 610 Q1334 624 1298 610 Z" fill="#5fb85a" />
+        <path d="M1318 466 L1332 488 L1348 464" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" />
+        <path d="M1302 560 H1370" stroke="#ffffff" stroke-width="4" opacity=".7" />
+
+        <!-- рака со шприц -->
+        <path d="M1312 480 Q1290 530 1306 566" fill="none" stroke="#4ea24a" stroke-width="22" stroke-linecap="round" />
+        <g transform="translate(1290 560)">
+            <rect x="0" y="12" width="30" height="50" rx="8" fill="#2b3494" />
+            <path d="M6 12 V0 H26 L34 8 H26 V12" fill="#5fb85a" />
+            <circle cx="15" cy="0" r="10" fill="#e2a982" />
+        </g>
+
+        <!-- врат и глава (гледа кон прозорецот) -->
+        <rect x="1324" y="438" width="18" height="28" rx="7" fill="#c98d68" />
+        <circle cx="1336" cy="420" r="27" fill="#d29a74" />
+        <path d="M1308 426 C1300 390 1340 380 1362 398 C1366 404 1366 412 1362 416 C1346 408 1330 410 1318 420Z" fill="#1f1a2e" />
+        <path d="M1312 404 C1290 420 1290 460 1300 478 C1312 460 1312 440 1316 424Z" fill="#1f1a2e" />
+        <circle cx="1352" cy="420" r="3" fill="#1f1a2e" />
+
+        <!-- крената рака со крпа -->
+        <path d="M1352 476 Q1400 450 1430 378" fill="none" stroke="#5fb85a" stroke-width="22" stroke-linecap="round" />
+        <rect x="1418" y="330" width="46" height="40" rx="8" fill="#ffd76a" transform="rotate(-14 1441 350)" />
+        <circle cx="1434" cy="372" r="12" fill="#d29a74" />
+    </g>
+
+    <!-- Сјај -->
+    <g fill="#ffffff">
+        <path d="M1500 230 l6 -22 l6 22 l22 6 l-22 6 l-6 22 l-6 -22 l-22 -6z" />
+        <path d="M1405 250 l4 -14 l4 14 l14 4 l-14 4 l-4 14 l-4 -14 l-14 -4z" />
+        <path d="M640 830 l5 -18 l5 18 l18 5 l-18 5 l-5 18 l-5 -18 l-18 -5z" />
+    </g>
+    <g fill="#5fb85a">
+        <path d="M1110 330 l4 -14 l4 14 l14 4 l-14 4 l-4 14 l-4 -14 l-14 -4z" />
+        <path d="M600 760 l3 -10 l3 10 l10 3 l-10 3 l-3 10 l-3 -10 l-10 -3z" />
+    </g>
+</svg>
