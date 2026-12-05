@@ -2949,12 +2949,22 @@ namespace CleanHub.Controllers
             return _unitOfWork.Documents.GetAllAsync().Result.Any(e => e.Id == id);
         }
 
-        public async Task<IActionResult> CombineAndDownloadPdfs(int? buildingId, int? paymentStatusId, int year)
+        public async Task<IActionResult> CombineAndDownloadPdfs(int? buildingId, int? paymentStatusId, int year, int? month)
         {
+            if (!buildingId.HasValue || buildingId.Value <= 0)
+            {
+                TempData["PdfMessage"] = "Изберете објект за да ги извадите сметките.";
+                return RedirectToAction(nameof(InvoiceFiltered), new { buildingId, paymentStatusId, year });
+            }
+
+            // Сметките се вадат за избраниот месец и година
+            if (year <= 0) year = DateTime.Now.Year;
+            int selectedMonth = month is >= 1 and <= 12 ? month.Value : DateTime.Now.Month;
+
             var customers = await _unitOfWork.Customers.GetCustomersByBuildingIdAsync(buildingId.Value);
 
-            var startDate = new DateOnly();
-            var endDate = new DateOnly();
+            var startDate = new DateOnly(year, selectedMonth, 1);
+            var endDate = startDate.AddMonths(1).AddDays(-1);
 
             var results = GetFilteredBookFinancials(1201, buildingId.Value).ToList();
             var demands = results.Where(x => !x.DontSum).Sum(su => su.Demands);
@@ -3015,12 +3025,19 @@ namespace CleanHub.Controllers
                 endDoc.Append(doc);
             }
 
+            if (endDoc.Pages.Count == 0)
+            {
+                endDoc.Close();
+                TempData["PdfMessage"] = $"Нема сметки за {startDate:MM.yyyy} за избраниот објект.";
+                return RedirectToAction(nameof(InvoiceFiltered), new { buildingId, paymentStatusId, year });
+            }
+
             byte[] pdf = endDoc.Save();
             endDoc.Close();
 
             FileResult fileResult = new FileContentResult(pdf, "application/pdf")
             {
-                FileDownloadName = $"{Buildings.FirstOrDefault(x => x.Id == buildingId.Value)?.Name}_{startDate.Month}_{startDate.Year}.pdf"
+                FileDownloadName = $"{Buildings.FirstOrDefault(x => x.Id == buildingId.Value)?.Name} - {startDate:MM.yyyy}.pdf"
             };
             return fileResult;
         }

@@ -332,6 +332,38 @@
             break-inside: avoid !important;
         }
     }
+
+    /* ===== Почитливи фактури: сите букви и бројки црни и подебели ===== */
+    #Grid,
+    #Grid p, #Grid span, #Grid td, #Grid th, #Grid div, #Grid li,
+    #Grid h1, #Grid h2, #Grid h3, #Grid h4, #Grid h5, #Grid h6,
+    #Grid label, #Grid small, #Grid strong, #Grid b, #Grid a {
+        color: #000 !important;
+        -webkit-text-fill-color: #000 !important;
+    }
+
+    #Grid p, #Grid span, #Grid td, #Grid div, #Grid li,
+    #Grid label, #Grid small, #Grid a {
+        font-weight: 600 !important;
+    }
+
+    #Grid th, #Grid strong, #Grid b,
+    #Grid h1, #Grid h2, #Grid h3, #Grid h4, #Grid h5, #Grid h6,
+    #Grid .inv-customer-name, #Grid .inv-email-address,
+    #Grid .boxed p, #Grid .boxed span {
+        font-weight: 800 !important;
+    }
+
+    /* рабовите на табелите – потемни за да се гледаат во печат */
+    #Grid table, #Grid th, #Grid td {
+        border-color: #333 !important;
+    }
+
+    /* копчињата (само на екран) да си ја задржат својата боја */
+    #Grid .btn, #Grid .btn * {
+        color: #fff !important;
+        -webkit-text-fill-color: #fff !important;
+    }
 </style>
 
 <div class="row invoice layout-top-spacing layout-spacing" id="Grid">

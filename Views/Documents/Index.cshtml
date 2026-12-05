@@ -75,7 +75,7 @@
                         <select name="year" class="form-control" style="font-size:15px;">
                             @{
                                 var currentYear = DateTime.Now.Year;
-                                @for (int y = 2026; y >= 2019; y--)
+                                @for (int y = DateTime.Now.Year + 1; y >= 2019; y--)
                                 {
                                     <option value="@y" selected="@(ViewBag.Year == y ? "selected" : null)">
                                         @y
@@ -84,6 +84,25 @@
                             }
                         </select>
                     </div>
+
+                    <div class="form-group mb-3">
+                        <label style="font-size:15px;">Месец (за сметки)</label>
+                        <select name="month" id="monthSelect" class="form-control" style="font-size:15px;">
+                            @{
+                                var monthNames = new[] { "Јануари", "Февруари", "Март", "Април", "Мај", "Јуни", "Јули", "Август", "Септември", "Октомври", "Ноември", "Декември" };
+                                int selMonth = ViewBag.Month is int vmMonth ? vmMonth : DateTime.Now.Month;
+                                for (int m = 1; m <= 12; m++)
+                                {
+                                    <option value="@m" selected="@(selMonth == m ? "selected" : null)">@m.ToString("00") – @monthNames[m - 1]</option>
+                                }
+                            }
+                        </select>
+                    </div>
+
+                    @if (TempData["PdfMessage"] is string pdfMsg)
+                    {
+                        <div class="alert alert-warning py-2 mb-2" style="font-size:14px;">@pdfMsg</div>
+                    }
 
                     <button type="submit" class="btn btn-primary w-100 mb-2" style="font-size:15px;">
                         Пребарувај
@@ -535,8 +554,14 @@
                 const originalAction = form.action;
 
                 navigateButton.addEventListener("click", function () {
-                    form.action = "/Documents/CombineAndDownloadPdfs"; // ❗ kein Razor mehr
+                    const bId = document.getElementById("buildingId");
+                    if (!bId || !bId.value || bId.value === "0") {
+                        alert("Изберете објект за да ги извадите сметките.");
+                        return;
+                    }
+                    form.action = "/Documents/CombineAndDownloadPdfs";
                     form.submit();
+                    form.action = originalAction;
                 });
 
                 if (searchButton) {
