@@ -2953,8 +2953,7 @@ namespace CleanHub.Controllers
                 .Include(x => x.Books)
                 .Where(da => da.CustomerId.HasValue && activeIds.Contains(da.CustomerId.Value) &&
                              da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate &&
-                             (paymentStatusId == null || paymentStatusId == (int)PaymentStatus.Сите ||
-                              (int)da.PaymentStatus == paymentStatusId))
+                             da.PaymentStatus != PaymentStatus.Платено) // се вадат сите што НЕ се платени
                 .OrderBy(da => da.Id)
                 .ToListAsync();
             // Сите сметки од месецот (ако станарот има две, се вадат двете), по редоследот на станарите
@@ -3008,7 +3007,7 @@ namespace CleanHub.Controllers
             if (endDoc.Pages.Count == 0)
             {
                 endDoc.Close();
-                TempData["PdfMessage"] = $"Нема сметки за {startDate:MM.yyyy} за избраниот објект.";
+                TempData["PdfMessage"] = $"Нема неплатени сметки за {startDate:MM.yyyy} за избраниот објект.";
                 return RedirectToAction(nameof(InvoiceFiltered), new { buildingId, paymentStatusId, year });
             }
 
