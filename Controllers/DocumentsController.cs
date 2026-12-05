@@ -2947,14 +2947,10 @@ namespace CleanHub.Controllers
             var activeIds = customers.Select(x => x.Id).ToList();
 
             // Сите сметки за месецот – ЕДНО барање (порано по едно за секој станар)
-            // За кој месец е сметката: по датумот ИЛИ по текстот „За месец“ (ToDocument),
-            // бидејќи сметката за ноември може да има датум во декември (на пр. „Ноември 2026“, 01.12.2026).
+            // За кој месец е сметката се гледа по „За месец“ (ToDocument), на пр. месец 11 → „Ноември“ + годината.
             var mkMonths = new[] { "Јануари", "Февруари", "Март", "Април", "Мај", "Јуни", "Јули", "Август", "Септември", "Октомври", "Ноември", "Декември" };
-            string p1 = $"{mkMonths[selectedMonth - 1]} {year}";
-            string p2 = $"{selectedMonth:00}/{year}";
-            string p3 = $"{selectedMonth}/{year}";
-            string p4 = $"{selectedMonth:00}.{year}";
-            string p5 = $"{year}-{selectedMonth:00}";
+            string monthName = mkMonths[selectedMonth - 1];
+            string yearText = year.ToString();
 
             // Станарите на зградата – исто како табелата (Customer.BuildingId), плус оние од Building.Customers
             int bId = buildingId.Value;
@@ -2966,10 +2962,8 @@ namespace CleanHub.Controllers
                 .Where(da => da.CustomerId.HasValue &&
                              (activeIds.Contains(da.CustomerId.Value) || da.Customer.BuildingId == bId) &&
                              da.PaymentStatus != PaymentStatus.Платено && // се вадат сите што НЕ се платени
-                             ((da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate) ||
-                              (da.ToDocument != null &&
-                               (da.ToDocument.Contains(p1) || da.ToDocument.Contains(p2) || da.ToDocument.Contains(p3) ||
-                                da.ToDocument.Contains(p4) || da.ToDocument.Contains(p5)))))
+                             da.ToDocument != null &&
+                             da.ToDocument.Contains(monthName) && da.ToDocument.Contains(yearText))
                 .OrderBy(da => da.Id)
                 .ToListAsync();
 
