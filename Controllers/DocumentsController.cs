@@ -2942,7 +2942,9 @@ namespace CleanHub.Controllers
             var demands = results.Where(x => !x.DontSum).Sum(su => su.Demands);
             var owes = results.Where(x => !x.DontSum).Sum(su => su.Owes);
 
-            var activeIds = customers.Where(x => x.Inactive == false).Select(x => x.Id).ToList();
+            // Сите станари на зградата: Inactive е bool? – порано „== false“ ги испушташе оние со празно (NULL) поле.
+            // Ако станарот има сметка за месецот, таа се вади.
+            var activeIds = customers.Select(x => x.Id).ToList();
 
             // Сите сметки за месецот – ЕДНО барање (порано по едно за секој станар)
             // (со tracking: банкарската сметка на зградата се поврзува од веќе вчитаните згради)
@@ -2950,12 +2952,13 @@ namespace CleanHub.Controllers
                 .Include(x => x.Customer)
                 .Include(x => x.Books)
                 .Where(da => da.CustomerId.HasValue && activeIds.Contains(da.CustomerId.Value) &&
-                             da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate)
+                             da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate &&
+                             (paymentStatusId == null || paymentStatusId == (int)PaymentStatus.Сите ||
+                              (int)da.PaymentStatus == paymentStatusId))
                 .OrderBy(da => da.Id)
                 .ToListAsync();
-            var docByCustomer = monthDocs
-                .GroupBy(d => d.CustomerId!.Value)
-                .ToDictionary(g => g.Key, g => g.First());
+            // Сите сметки од месецот (ако станарот има две, се вадат двете), по редоследот на станарите
+            var docsByCustomer = monthDocs.ToLookup(d => d.CustomerId!.Value);
 
             // Неплатени/отворени сметки за сите станари – ЕДНО барање (порано 3–4 по станар)
             var openDocs = await _unitOfWork.Documents.Query()
@@ -2969,10 +2972,8 @@ namespace CleanHub.Controllers
             string baseUrl = $"{request?.Scheme}://{request?.Host.Value}/";
             var htmlParts = new List<string>();
 
-            foreach (var customerId in activeIds)
+            foreach (var (customerId, documentEntity) in activeIds.SelectMany(id => docsByCustomer[id].Select(d => (id, d))))
             {
-                if (!docByCustomer.TryGetValue(customerId, out var documentEntity)) continue;
-
                 var document = App.FullMapper.Map<DocumentViewModel>(documentEntity);
                 if (document == null) continue;
 
