@@ -2947,15 +2947,35 @@ namespace CleanHub.Controllers
             var activeIds = customers.Select(x => x.Id).ToList();
 
             // Сите сметки за месецот – ЕДНО барање (порано по едно за секој станар)
+            // За кој месец е сметката: по датумот ИЛИ по текстот „За месец“ (ToDocument),
+            // бидејќи сметката за ноември може да има датум во декември (на пр. „Ноември 2026“, 01.12.2026).
+            var mkMonths = new[] { "Јануари", "Февруари", "Март", "Април", "Мај", "Јуни", "Јули", "Август", "Септември", "Октомври", "Ноември", "Декември" };
+            string p1 = $"{mkMonths[selectedMonth - 1]} {year}";
+            string p2 = $"{selectedMonth:00}/{year}";
+            string p3 = $"{selectedMonth}/{year}";
+            string p4 = $"{selectedMonth:00}.{year}";
+            string p5 = $"{year}-{selectedMonth:00}";
+
+            // Станарите на зградата – исто како табелата (Customer.BuildingId), плус оние од Building.Customers
+            int bId = buildingId.Value;
+
             // (со tracking: банкарската сметка на зградата се поврзува од веќе вчитаните згради)
             var monthDocs = await _unitOfWork.Documents.Query()
                 .Include(x => x.Customer)
                 .Include(x => x.Books)
-                .Where(da => da.CustomerId.HasValue && activeIds.Contains(da.CustomerId.Value) &&
-                             da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate &&
-                             da.PaymentStatus != PaymentStatus.Платено) // се вадат сите што НЕ се платени
+                .Where(da => da.CustomerId.HasValue &&
+                             (activeIds.Contains(da.CustomerId.Value) || da.Customer.BuildingId == bId) &&
+                             da.PaymentStatus != PaymentStatus.Платено && // се вадат сите што НЕ се платени
+                             ((da.Date.HasValue && da.Date.Value >= startDate && da.Date.Value <= endDate) ||
+                              (da.ToDocument != null &&
+                               (da.ToDocument.Contains(p1) || da.ToDocument.Contains(p2) || da.ToDocument.Contains(p3) ||
+                                da.ToDocument.Contains(p4) || da.ToDocument.Contains(p5)))))
                 .OrderBy(da => da.Id)
                 .ToListAsync();
+
+            // редослед: прво станарите по редот на зградата, па сите други
+            foreach (var extraId in monthDocs.Select(d => d.CustomerId!.Value).Distinct())
+                if (!activeIds.Contains(extraId)) activeIds.Add(extraId);
             // Сите сметки од месецот (ако станарот има две, се вадат двете), по редоследот на станарите
             var docsByCustomer = monthDocs.ToLookup(d => d.CustomerId!.Value);
 
