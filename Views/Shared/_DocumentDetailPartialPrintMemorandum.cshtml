@@ -343,14 +343,14 @@
 
     #Grid p, #Grid span, #Grid td, #Grid div, #Grid li,
     #Grid label, #Grid small, #Grid a {
-        font-weight: 600 !important;
+        font-weight: 700 !important;
     }
 
     #Grid th, #Grid strong, #Grid b,
     #Grid h1, #Grid h2, #Grid h3, #Grid h4, #Grid h5, #Grid h6,
     #Grid .inv-customer-name, #Grid .inv-email-address,
     #Grid .boxed p, #Grid .boxed span {
-        font-weight: 800 !important;
+        font-weight: 900 !important;
     }
 
     /* рабовите на табелите – потемни за да се гледаат во печат */
@@ -362,6 +362,21 @@
     #Grid .btn, #Grid .btn * {
         color: #fff !important;
         -webkit-text-fill-color: #fff !important;
+    }
+
+    /* сите редови во табелите бели (без розеви/сиви ленти) */
+    #Grid table, #Grid thead, #Grid tbody, #Grid tfoot, #Grid tr,
+    #Grid th, #Grid td,
+    #Grid tr:nth-child(odd), #Grid tr:nth-child(even),
+    #Grid tbody tr:nth-of-type(odd), #Grid tbody tr:nth-of-type(even),
+    #Grid tr:nth-child(odd) td, #Grid tr:nth-child(even) td,
+    #Grid .table > :not(caption) > * > * {
+        background: #fff !important;
+        background-color: #fff !important;
+        --bs-table-bg: #fff;
+        --bs-table-accent-bg: #fff;
+        --bs-table-striped-bg: #fff;
+        box-shadow: none !important;
     }
 </style>
 
