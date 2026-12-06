@@ -2966,7 +2966,7 @@ namespace CleanHub.Controllers
                 .Include(x => x.Customer)
                 .Include(x => x.Books)
                 .Where(da => da.CustomerId.HasValue &&
-                             da.ToDocument != null && da.ToDocument.Contains(yearText) &&
+                             da.ToDocument != null && da.ToDocument.Contains(yearText) && da.PaymentStatus != PaymentStatus.Платено &&
                              (bId == 0 || activeIds.Contains(da.CustomerId.Value) || da.Customer.BuildingId == bId))
                 .OrderBy(da => da.Id)
                 .ToListAsync();
