@@ -2933,12 +2933,15 @@ namespace CleanHub.Controllers
             if (year <= 0) year = DateTime.Now.Year;
             int selectedMonth = month is >= 1 and <= 12 ? month.Value : DateTime.Now.Month;
 
-            var customers = await _unitOfWork.Customers.GetCustomersByBuildingIdAsync(buildingId.Value);
+            int bId = buildingId.Value;   // 0 = сите објекти
+            var customers = bId > 0
+                ? await _unitOfWork.Customers.GetCustomersByBuildingIdAsync(bId)
+                : new List<Customer>();
 
             var startDate = new DateOnly(year, selectedMonth, 1);
             var endDate = startDate.AddMonths(1).AddDays(-1);
 
-            var results = GetFilteredBookFinancials(1201, buildingId.Value).ToList();
+            var results = GetFilteredBookFinancials(1201, bId).ToList();
             var demands = results.Where(x => !x.DontSum).Sum(su => su.Demands);
             var owes = results.Where(x => !x.DontSum).Sum(su => su.Owes);
 
@@ -2946,26 +2949,29 @@ namespace CleanHub.Controllers
             // Ако станарот има сметка за месецот, таа се вади.
             var activeIds = customers.Select(x => x.Id).ToList();
 
-            // Сите сметки за месецот – ЕДНО барање (порано по едно за секој станар)
-            // За кој месец е сметката се гледа по „За месец“ (ToDocument), на пр. месец 11 → „Ноември“ + годината.
+            // ============================================================
+            // Се вадат СИТЕ сметки каде „За месец“ (ToDocument) е ИСТО како избраниот месец,
+            // на пр. месец 11 / 2026 → „Ноември 2026“, месец 8 / 2026 → „Август 2026“.
+            // Споредбата е буквална (без разлика на големи/мали букви и празни места).
+            // ============================================================
             var mkMonths = new[] { "Јануари", "Февруари", "Март", "Април", "Мај", "Јуни", "Јули", "Август", "Септември", "Октомври", "Ноември", "Декември" };
-            string monthName = mkMonths[selectedMonth - 1];
+            string wanted = $"{mkMonths[selectedMonth - 1]} {year}";
+            static string Norm(string? v) =>
+                string.Join(' ', (v ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+            string wantedNorm = Norm(wanted);
             string yearText = year.ToString();
 
-            // Станарите на зградата – исто како табелата (Customer.BuildingId), плус оние од Building.Customers
-            int bId = buildingId.Value;
-
             // (со tracking: банкарската сметка на зградата се поврзува од веќе вчитаните згради)
-            var monthDocs = await _unitOfWork.Documents.Query()
+            var candidates = await _unitOfWork.Documents.Query()
                 .Include(x => x.Customer)
                 .Include(x => x.Books)
                 .Where(da => da.CustomerId.HasValue &&
-                             (activeIds.Contains(da.CustomerId.Value) || da.Customer.BuildingId == bId) &&
-                             da.PaymentStatus != PaymentStatus.Платено && // се вадат сите што НЕ се платени
-                             da.ToDocument != null &&
-                             da.ToDocument.Contains(monthName) && da.ToDocument.Contains(yearText))
+                             da.ToDocument != null && da.ToDocument.Contains(yearText) &&
+                             (bId == 0 || activeIds.Contains(da.CustomerId.Value) || da.Customer.BuildingId == bId))
                 .OrderBy(da => da.Id)
                 .ToListAsync();
+
+            var monthDocs = candidates.Where(d => Norm(d.ToDocument) == wantedNorm).ToList();
 
             // редослед: прво станарите по редот на зградата, па сите други
             foreach (var extraId in monthDocs.Select(d => d.CustomerId!.Value).Distinct())
@@ -3017,11 +3023,17 @@ namespace CleanHub.Controllers
 
             // Сите сметки во една конверзија (по 20), наместо по една
             PdfDocument endDoc = PdfSpeed.ConvertMany(htmlParts, baseUrl);
+            if (endDoc.Pages.Count < htmlParts.Count)
+            {
+                // сигурност: ако некоја фактура не влезе, секоја посебно
+                endDoc.Close();
+                endDoc = PdfSpeed.ConvertMany(htmlParts, baseUrl, chunkSize: 1);
+            }
 
             if (endDoc.Pages.Count == 0)
             {
                 endDoc.Close();
-                TempData["PdfMessage"] = $"Нема неплатени сметки за {startDate:MM.yyyy} за избраниот објект.";
+                TempData["PdfMessage"] = $"Нема сметки со „За месец“ = {wanted}.";
                 return RedirectToAction(nameof(InvoiceFiltered), new { buildingId, paymentStatusId, year });
             }
 
@@ -3030,7 +3042,7 @@ namespace CleanHub.Controllers
 
             FileResult fileResult = new FileContentResult(pdf, "application/pdf")
             {
-                FileDownloadName = $"{Buildings.FirstOrDefault(x => x.Id == buildingId.Value)?.Name} - {startDate:MM.yyyy}.pdf"
+                FileDownloadName = $"{(bId > 0 ? Buildings.FirstOrDefault(x => x.Id == bId)?.Name : "Сите објекти")} - {wanted} ({htmlParts.Count} сметки).pdf"
             };
             return fileResult;
         }
